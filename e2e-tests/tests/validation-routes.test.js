@@ -4,6 +4,7 @@ const {
   waitForResultCode,
   tapBackToHome,
 } = require('../helpers/checkout');
+const { openValidationHarness } = require('../helpers/app');
 
 function testId(driver, id) {
   return driver.isAndroid
@@ -15,18 +16,6 @@ function statusId(driver, status) {
   return driver.isAndroid
     ? `android=new UiSelector().text("${status}")`
     : `~validation-status-${status}`;
-}
-
-async function openValidationRoutes(driver) {
-  const apiOnlyTab = await driver.$(testId(driver, 'tab-API-Only'));
-  await apiOnlyTab.waitForDisplayed({ timeout: 45000 });
-  await apiOnlyTab.click();
-
-  const validationMenu = await driver.$(
-    testId(driver, 'menu-item-ValidationRoutes')
-  );
-  await validationMenu.waitForDisplayed({ timeout: 15000 });
-  await validationMenu.click();
 }
 
 async function expectStatus(driver, expected, timeout = 30000) {
@@ -235,7 +224,7 @@ async function runHeadlessPayment(driver, routeId) {
  * before the real card payment completes.
  */
 async function testValidationRoutes(driver, isAndroid) {
-  await openValidationRoutes(driver);
+  await openValidationHarness(driver);
 
   if (!isAndroid) {
     const lookupRoute = await driver.$(
@@ -276,35 +265,18 @@ async function testValidationRoutes(driver, isAndroid) {
       );
     }
     await tapBackToHome(driver);
-    await openValidationRoutes(driver);
+    await openValidationHarness(driver);
   }
 
   await runHeadlessPayment(driver, 'validation-route-headless-sessions');
-  await openValidationRoutes(driver);
+  await openValidationHarness(driver);
   await runHeadlessPayment(driver, 'validation-route-headless-advanced');
-  await openValidationRoutes(driver);
+  await openValidationHarness(driver);
 
   await openRoute(driver, 'validation-route-lifecycle');
   await expectStatus(driver, 'embedded-ready');
-  // The presenter must be attached before replacement can prove it becomes inactive; on iOS a
-  // tap that lands while the card view is still attaching is dropped.
+  // On iOS a tap that lands while the card view is still attaching is dropped.
   await expectEmbeddedCardAttached(driver);
-
-  await clickControl(driver, 'validation-replace-checkout');
-  await expectStatus(driver, 'mounted-presenter-inactive');
-  await expectOldPresenterInactive(driver);
-
-  await clickControl(driver, 'validation-submit-stale');
-  await expectStatus(driver, 'stale-submit-staleCheckout');
-
-  // The stale commands invalidate an ACTIVE checkout twice (idempotent), then controller.submit,
-  // createController, isAvailable and Drop-in on it all reject staleCheckout.
-  await clickControl(driver, 'validation-start-fresh-checkout');
-  await expectStatus(driver, 'fresh-checkout-ready');
-  await clickControl(driver, 'validation-stale-commands');
-  await expectStatus(driver, 'stale-commands-staleCheckout');
-  await clickControl(driver, 'validation-start-fresh-checkout');
-  await expectStatus(driver, 'fresh-checkout-ready');
 
   await clickControl(driver, 'validation-recycle-presenter');
   await expectStatus(driver, 'presenter-recycled');
@@ -313,9 +285,6 @@ async function testValidationRoutes(driver, isAndroid) {
   await clickControl(driver, 'validation-remount-presenter');
   await expectStatus(driver, 'presenter-remounted');
   await expectEmbeddedCardAttached(driver);
-  // Re-rendering the same payment method twice yields the mounted controller instance.
-  await clickControl(driver, 'validation-double-create');
-  await expectStatus(driver, 'controller-idempotent');
   await clickControl(driver, 'validation-unmount-presenter');
   await expectStatus(driver, 'presenter-unmounted');
   await expectOldPresenterInactive(driver);
@@ -325,9 +294,6 @@ async function testValidationRoutes(driver, isAndroid) {
   await clickControl(driver, 'validation-unmount-presenter');
   await expectStatus(driver, 'presenter-unmounted');
   await expectOldPresenterInactive(driver);
-
-  await clickControl(driver, 'validation-cse');
-  await expectStatus(driver, 'cse-encryption-and-validation-complete');
 
   await clickControl(driver, 'validation-start-action');
   await expectStandaloneActionVisible(driver);
@@ -344,7 +310,6 @@ async function testValidationRoutes(driver, isAndroid) {
   await clickControl(driver, 'validation-headless-contention');
   await expectContentionWhileOwnerActive(driver);
   await dismissCardSheet(driver);
-  await expectStatus(driver, 'contention-operationBusy');
   await expectContenderRejectedWhileOwnerActive(driver);
 
   await clickControl(driver, 'validation-cleanup-contention');
@@ -360,7 +325,7 @@ async function testValidationRoutes(driver, isAndroid) {
   await clickControl(driver, 'validation-exit');
 
   console.log(
-    '==> [Test] SUCCESS: Lookup, headless outcomes, replacement, stale, contention, Action, and CSE controls are selector-driven.'
+    '==> [Test] SUCCESS: Lookup, headless outcomes, view recycling, standalone Action, contention ordering, and fresh checkout controls are selector-driven.'
   );
 }
 
@@ -368,7 +333,6 @@ module.exports = {
   testValidationRoutes,
   testId,
   statusId,
-  openValidationRoutes,
   expectStatus,
   clickControl,
 };

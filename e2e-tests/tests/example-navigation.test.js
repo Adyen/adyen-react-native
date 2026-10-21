@@ -1,4 +1,8 @@
 const { checkForRNErrors, saveScreenshot } = require('../helpers/utils');
+const { openValidationHarness } = require('../helpers/app');
+
+const HARNESS_ROUTE = 'ValidationRoutes';
+const TABS = ['Sessions', 'Advanced', 'API-Only'];
 
 function testId(driver, id) {
   return driver.isAndroid
@@ -110,22 +114,50 @@ const SCREENS = [
       textContaining(driver, 'No stored payment methods'),
     ],
   },
-  {
-    tab: 'API-Only',
-    route: 'ValidationRoutes',
-    description: 'Checkout validation routes',
-    expect: (driver) => [testId(driver, 'validation-route-menu')],
-  },
 ];
+
+async function expectNoHarnessMenuItem(driver) {
+  for (const tab of TABS) {
+    await openTab(driver, tab);
+    // The tab's own entries render first, so a missing harness entry is not a slow render.
+    await (
+      await driver.$(
+        testId(driver, `menu-item-${SCREENS.find((s) => s.tab === tab).route}`)
+      )
+    ).waitForDisplayed({ timeout: 15000 });
+    if (
+      await (
+        await driver.$(testId(driver, `menu-item-${HARNESS_ROUTE}`))
+      ).isExisting()
+    ) {
+      throw new Error(`The ${tab} menu exposes the validation harness`);
+    }
+  }
+  console.log('==> [Test] No menu tab exposes a validation harness entry');
+}
+
+/** The harness opens only through its launch property, on top of Home. */
+async function expectHiddenHarnessReachable(driver) {
+  await openValidationHarness(driver);
+  await checkForRNErrors(driver, saveScreenshot);
+  const exit = await driver.$(testId(driver, 'validation-route-exit'));
+  await exit.waitForDisplayed({ timeout: 15000 });
+  await exit.click();
+  await (
+    await driver.$(testId(driver, 'tab-Sessions'))
+  ).waitForDisplayed({ timeout: 15000 });
+  console.log(
+    '==> [Test] Hidden validation harness reachable through its launch argument'
+  );
+}
 
 /**
  * Smoke-navigates every example screen reachable from Home (Sessions, Advanced, API-Only tabs
- * and the Settings modal) and checks that each renders its content without a React error.
+ * and the Settings modal) and checks that each renders its content without a React error. No
+ * tab lists the validation harness; it is entered only through its launch argument.
  */
 async function testExampleNavigation(driver, _isAndroid) {
-  for (const tab of ['Sessions', 'Advanced', 'API-Only']) {
-    await openTab(driver, tab);
-  }
+  await expectNoHarnessMenuItem(driver);
 
   for (const screen of SCREENS) {
     await visitScreen(driver, screen);
@@ -148,8 +180,10 @@ async function testExampleNavigation(driver, _isAndroid) {
     await driver.$(testId(driver, 'tab-Sessions'))
   ).waitForDisplayed({ timeout: 15000 });
 
+  await expectHiddenHarnessReachable(driver);
+
   console.log(
-    '==> [Test] SUCCESS: Every example screen and the Settings modal rendered without React errors.'
+    '==> [Test] SUCCESS: Every example screen and the Settings modal rendered without React errors; the menu hides the validation harness, which stays reachable programmatically.'
   );
 }
 

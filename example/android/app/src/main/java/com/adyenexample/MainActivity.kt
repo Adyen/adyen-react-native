@@ -23,13 +23,20 @@ class MainActivity : ReactActivity() {
   override fun createReactActivityDelegate(): ReactActivityDelegate =
     object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
       override fun getLaunchOptions(): Bundle? {
-        val configBase64 = this@MainActivity.intent?.getStringExtra("config") ?: return null
-        return try {
-          val decoded = String(Base64.decode(configBase64, Base64.DEFAULT), Charsets.UTF_8)
-          Bundle().apply { putString("externalConfig", decoded) }
-        } catch (e: Exception) {
-          null
+        val intent = this@MainActivity.intent ?: return null
+        val options = Bundle()
+        intent.getStringExtra("config")?.let { configBase64 ->
+          try {
+            val decoded = String(Base64.decode(configBase64, Base64.DEFAULT), Charsets.UTF_8)
+            options.putString("externalConfig", decoded)
+          } catch (e: Exception) {
+            // An undecodable config falls back to the bundled configuration.
+          }
         }
+        if (intent.getBooleanExtra("validationHarness", false)) {
+          options.putBoolean("validationHarness", true)
+        }
+        return options.takeUnless { it.isEmpty }
       }
     }
 

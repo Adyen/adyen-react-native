@@ -10,10 +10,10 @@ const {
 const { saveScreenshot } = require('../helpers/utils');
 const {
   testId,
-  openValidationRoutes,
   expectStatus,
   clickControl,
 } = require('./validation-routes.test');
+const { openValidationHarness } = require('../helpers/app');
 
 // The contract pins five same-type giftcard instances; the live account may add more brands.
 const MIN_GIFTCARD_COUNT = 5;
@@ -234,7 +234,7 @@ async function testAutoSubmit(driver) {
 }
 
 async function testCapabilityRoutes(driver, _isAndroid) {
-  await openValidationRoutes(driver);
+  await openValidationHarness(driver);
   await testGiftcardInstances(driver);
   await testMultiMount(driver);
   await testAutoSubmit(driver);

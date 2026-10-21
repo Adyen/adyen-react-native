@@ -1,6 +1,6 @@
-const { execFileSync } = require('child_process');
 const { createDriver, getConfig } = require('./helpers/driver');
 const { saveScreenshot, savePageSource } = require('./helpers/utils');
+const { relaunchApp } = require('./helpers/app');
 const {
   testSessionsComponentsPayment,
 } = require('./tests/sessions-components-payment.test');
@@ -27,37 +27,6 @@ const TESTS = [
   { name: 'Validation routes', run: testValidationRoutes },
   { name: 'Capability routes', run: testCapabilityRoutes },
 ];
-
-function relaunchAndroidApp(appPackage) {
-  execFileSync('adb', ['shell', 'am', 'force-stop', appPackage]);
-  execFileSync('adb', [
-    'shell',
-    'am',
-    'start',
-    '-n',
-    `${appPackage}/.MainActivity`,
-  ]);
-}
-
-function relaunchIOSApp(bundleId, udid) {
-  try {
-    // Suppress stdio: app isn't running on the first call, which would otherwise print noise.
-    execFileSync('xcrun', ['simctl', 'terminate', udid, bundleId], {
-      stdio: 'ignore',
-    });
-  } catch {
-    // Expected on first call.
-  }
-  execFileSync('xcrun', ['simctl', 'launch', udid, bundleId]);
-}
-
-function relaunchApp({ isAndroid, androidAppPackage, iosBundleId, iosUdid }) {
-  if (isAndroid) {
-    relaunchAndroidApp(androidAppPackage);
-  } else {
-    relaunchIOSApp(iosBundleId, iosUdid);
-  }
-}
 
 (async () => {
   const config = getConfig();

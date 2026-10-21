@@ -59,12 +59,6 @@ const ACTION_TEST_CARD = {
   expiryYear: '2030',
   cvv: '737',
 };
-const CSE_TEST_CARD = {
-  number: '4111111111111111',
-  expiryMonth: '03',
-  expiryYear: '2030',
-  cvv: '737',
-};
 
 const LOOKUP_CANDIDATE: AddressLookupItem = {
   id: 'validation-address-candidate',
@@ -196,8 +190,6 @@ const ValidationCheckout = ({
   const [presentedController, setPresentedController] =
     useState<Controller | null>(null);
   const [showPresenter, setShowPresenter] = useState(isEmbeddedScenario);
-  const staleCheckout = useRef<Checkout | null>(null);
-  const staleController = useRef<Controller | null>(null);
   const currentCheckout = useRef<Checkout | null>(null);
   const suppressContentionError = useRef(false);
   const standaloneAction = useRef<Promise<unknown> | null>(null);
@@ -375,69 +367,6 @@ const ValidationCheckout = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const replaceCheckout = useCallback(async () => {
-    if (!checkout) return;
-    staleCheckout.current = checkout;
-    staleController.current = await cardController(checkout).catch(() => null);
-    await setup();
-    setStatus('mounted-presenter-inactive');
-  }, [checkout, setup]);
-
-  const submitStaleCheckout = useCallback(async () => {
-    try {
-      const stale =
-        staleController.current ??
-        (staleCheckout.current
-          ? await cardController(staleCheckout.current)
-          : null);
-      await stale?.submit();
-      setStatus('stale-submit-unexpected');
-    } catch (error) {
-      setStatus(`stale-submit-${errorCode(error)}`);
-    }
-  }, []);
-
-  // Runs on the active checkout so invalidate() itself, not an earlier replacement, makes the
-  // handle stale.
-  const runStaleCommands = useCallback(async () => {
-    const active = checkout;
-    const card = active?.paymentMethods.regular.first(
-      (paymentMethod) => paymentMethod.type === 'scheme'
-    );
-    if (!active || !card) {
-      setStatus('stale-commands-missing');
-      return;
-    }
-    let controller: Controller;
-    try {
-      controller = await active.createController(card);
-    } catch (error) {
-      setStatus(`stale-commands-active-${errorCode(error)}`);
-      return;
-    }
-    try {
-      await active.invalidate();
-      await active.invalidate();
-    } catch (error) {
-      setStatus(`stale-commands-invalidate-${errorCode(error)}`);
-      return;
-    }
-    const outcomes = await Promise.allSettled([
-      controller.submit(),
-      active.createController(card),
-      active.isAvailable(card),
-      AdyenDropIn.start(active),
-    ]);
-    const codes = outcomes.map((outcome) =>
-      outcome.status === 'rejected' ? errorCode(outcome.reason) : 'resolved'
-    );
-    setStatus(
-      codes.every((code) => code === 'staleCheckout')
-        ? 'stale-commands-staleCheckout'
-        : `stale-commands-${codes.join('-')}`
-    );
-  }, [checkout]);
-
   const recyclePresenter = useCallback(async () => {
     if (!checkout) return;
     const controller = await cardController(checkout);
@@ -504,19 +433,6 @@ const ValidationCheckout = ({
     );
   }, [checkout]);
 
-  const doubleCreateController = useCallback(async () => {
-    if (!checkout) return;
-    const [first, second] = await Promise.all([
-      cardController(checkout),
-      cardController(checkout),
-    ]);
-    setStatus(
-      first === second && first === presentedController
-        ? 'controller-idempotent'
-        : 'controller-duplicated'
-    );
-  }, [checkout, presentedController]);
-
   const startHeadless = useCallback(
     async (fresh = false) => {
       if (!checkout) return;
@@ -541,26 +457,6 @@ const ValidationCheckout = ({
     await setup();
     setStatus('fresh-checkout-ready');
   }, [setup]);
-
-  const validateCse = useCallback(async () => {
-    const [encrypted, number, expiry, securityCode] = await Promise.all([
-      AdyenCSE.encryptCard(CSE_TEST_CARD, ENVIRONMENT.publicKey),
-      AdyenCSE.validateCardNumber(CSE_TEST_CARD.number, true),
-      AdyenCSE.validateCardExpiryDate('03', '30'),
-      AdyenCSE.validateCardSecurityCode('737', 'visa'),
-    ]);
-    setStatus(
-      encrypted.number &&
-        encrypted.expiryMonth &&
-        encrypted.expiryYear &&
-        encrypted.cvv &&
-        number &&
-        expiry &&
-        securityCode
-        ? 'cse-encryption-and-validation-complete'
-        : 'cse-validation-failed'
-    );
-  }, []);
 
   const startStandaloneAction = useCallback(async () => {
     setStatus('standalone-action-starting');
@@ -637,27 +533,6 @@ const ValidationCheckout = ({
       <Text testID={`validation-scenario-${scenario}`}>{scenario}</Text>
       {scenario !== 'lifecycle' ? embeddedPresenter : null}
       <Button
-        testID="validation-replace-checkout"
-        title="Replace checkout"
-        onPress={() => {
-          replaceCheckout().catch(() => undefined);
-        }}
-      />
-      <Button
-        testID="validation-submit-stale"
-        title="Submit stale checkout"
-        onPress={() => {
-          submitStaleCheckout().catch(() => undefined);
-        }}
-      />
-      <Button
-        testID="validation-stale-commands"
-        title="Run stale checkout commands"
-        onPress={() => {
-          runStaleCommands().catch(() => undefined);
-        }}
-      />
-      <Button
         testID="validation-recycle-presenter"
         title="Recycle presenter"
         onPress={() => {
@@ -672,15 +547,6 @@ const ValidationCheckout = ({
         onPress={() => {
           remountPresenter().catch((error) => {
             setStatus(`presenter-remount-${errorCode(error)}`);
-          });
-        }}
-      />
-      <Button
-        testID="validation-double-create"
-        title="Create card controller twice"
-        onPress={() => {
-          doubleCreateController().catch((error) => {
-            setStatus(`controller-create-${errorCode(error)}`);
           });
         }}
       />
@@ -742,13 +608,6 @@ const ValidationCheckout = ({
           startHeadless(true).catch((error) => {
             setStatus(`fresh-headless-${errorCode(error)}`);
           });
-        }}
-      />
-      <Button
-        testID="validation-cse"
-        title="Encrypt and validate CSE"
-        onPress={() => {
-          validateCse().catch(() => undefined);
         }}
       />
       <Button

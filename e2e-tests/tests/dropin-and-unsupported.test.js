@@ -3,6 +3,7 @@ const {
   waitForResultCode,
   tapBackToHome,
 } = require('../helpers/checkout');
+const { openValidationHarness } = require('../helpers/app');
 
 function testId(driver, id) {
   return driver.isAndroid
@@ -14,18 +15,6 @@ function statusId(driver, status) {
   return driver.isAndroid
     ? `android=new UiSelector().text("${status}")`
     : `~validation-status-${status}`;
-}
-
-async function openValidationRoutes(driver) {
-  const apiOnlyTab = await driver.$(testId(driver, 'tab-API-Only'));
-  await apiOnlyTab.waitForDisplayed({ timeout: 45000 });
-  await apiOnlyTab.click();
-
-  const validationMenu = await driver.$(
-    testId(driver, 'menu-item-ValidationRoutes')
-  );
-  await validationMenu.waitForDisplayed({ timeout: 15000 });
-  await validationMenu.click();
 }
 
 async function openRoute(driver, route) {
@@ -159,15 +148,15 @@ async function assertIOSUnsupportedDropIn(driver, route) {
 }
 
 async function testDropInAndUnsupportedFlows(driver, isAndroid) {
-  await openValidationRoutes(driver);
+  await openValidationHarness(driver);
 
   if (isAndroid) {
     await runAndroidDropIn(driver, 'validation-route-dropin-sessions');
-    await openValidationRoutes(driver);
+    await openValidationHarness(driver);
     await assertAndroidUnsupportedDropIn(driver);
     await clickControl(driver, 'validation-exit');
     await clickControl(driver, 'validation-route-exit');
-    await openValidationRoutes(driver);
+    await openValidationHarness(driver);
     await assertAndroidUnsupportedLookup(driver);
     console.log(
       '==> [Test] SUCCESS: Android session Drop-in authorised; advanced Drop-in and lookup stayed unsupported without fallback UI.'

@@ -30,7 +30,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         reactNativeFactory?.startReactNative(
             withModuleName: "AdyenExample",
             in: window,
-            initialProperties: parseExternalConfig(),
+            initialProperties: launchProperties(),
             launchOptions: launchOptions
         )
     }
@@ -44,23 +44,32 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-      Checkout.handleReturn(url: url)
+        Checkout.handleReturn(url: url)
     }
 
-    private func parseExternalConfig() -> [String: Any] {
+    private func launchProperties() -> [String: Any] {
         let args = ProcessInfo.processInfo.arguments
+        var properties: [String: Any] = [:]
+        if let externalConfig = parseExternalConfig(args) {
+            properties["externalConfig"] = externalConfig
+        }
+        if args.contains("-validationHarness") {
+            properties["validationHarness"] = true
+        }
+        return properties
+    }
+
+    private func parseExternalConfig(_ args: [String]) -> String? {
         guard let configIndex = args.firstIndex(of: "-config"),
               configIndex + 1 < args.count else {
-            return [:]
+            return nil
         }
 
         let base64String = args[configIndex + 1]
-        guard let data = Data(base64Encoded: base64String),
-              let jsonString = String(data: data, encoding: .utf8) else {
-            return [:]
+        guard let data = Data(base64Encoded: base64String) else {
+            return nil
         }
-
-        return ["externalConfig": jsonString]
+        return String(data: data, encoding: .utf8)
     }
 }
 

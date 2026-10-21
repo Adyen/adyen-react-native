@@ -22,22 +22,37 @@ import {
   RootStackNavigator,
 } from './router/RootStackNavigator';
 import { useMemo } from 'react';
+import { validationHarnessInitialState } from './router/validationHarness';
 
 type AppProps = {
   configProvider: ConfigProvider;
   sessionsApi: SessionsApiService;
   advancedApi: AdvancedApiService;
+  validationHarness?: boolean;
 };
 
-const App = ({ configProvider, sessionsApi, advancedApi }: AppProps) => {
+const App = ({
+  configProvider,
+  sessionsApi,
+  advancedApi,
+  validationHarness,
+}: AppProps) => {
   const isDark = useColorScheme();
 
   const theme = useMemo(() => {
     return isDark === 'dark' ? DarkTheme : DefaultTheme;
   }, [isDark]);
+  const initialState = useMemo(
+    () => validationHarnessInitialState(validationHarness),
+    [validationHarness]
+  );
 
   return (
-    <NavigationContainer theme={theme} ref={rootNavigationRef}>
+    <NavigationContainer
+      theme={theme}
+      ref={rootNavigationRef}
+      initialState={initialState}
+    >
       <AppContextProvider
         configProvider={configProvider}
         sessionsApi={sessionsApi}
