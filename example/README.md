@@ -79,6 +79,11 @@ Before you start:
 * Boot an iOS Simulator or Android Emulator and install the example app on it (see Step 3).
 * Run Metro on port `8081` and Appium on port `4723`.
 * Write your credentials into `example/secrets.json` with `bash scripts/credentials.sh` from the repository root. The script reads `CLIENT_KEY`, `DEMO_SERVER_API_KEY`, `MERCHANT_ACCOUNT`, and `PUBLIC_KEY` from your environment. `secrets.json` is gitignored: never commit it and never print its contents.
+* After you generate the credentials, set a non-empty `appleMerchantId` in `example/secrets.json`. The script reads this value from the app entitlements, which ship without a merchant ID, so the field ends up empty, and iOS checkout setup fails with `invalidConfiguration` when it is empty. Any `merchant.com.*` placeholder works. Run this from the repository root; it fills in the field only when it is empty and prints nothing:
+
+  ```bash
+  node -e "const f='example/secrets.json';const s=require('./'+f);if(!s.appleMerchantId){s.appleMerchantId='merchant.com.adyen.poc.placeholder';require('fs').writeFileSync(f,JSON.stringify(s,null,2));}"
+  ```
 
 Then run the suite from the repository root:
 
