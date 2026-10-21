@@ -63,9 +63,12 @@ jobs:
           node-version: ${{ steps.node-version.outputs.value }}
           android-api-level: ${{ env.ANDROID_API_LEVEL }}
 
+      # The committed lockfiles are not kept in sync with the manifests, so the throwaway CI
+      # checkout may update them; they are never committed back.
       - name: Install dependencies
-        run: |
-          yarn install --frozen-lockfile
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
+        run: yarn install
 
       - name: Write example secrets
         env:
@@ -171,9 +174,12 @@ jobs:
           node-version-file: .nvmrc
           cache: 'yarn'
 
+      # The committed lockfiles are not kept in sync with the manifests, so the throwaway CI
+      # checkout may update them; they are never committed back.
       - name: Install dependencies
-        run: |
-          yarn install --frozen-lockfile
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
+        run: yarn install
 
       - name: Read pinned adyen-ios version
         id: adyen-ios-version

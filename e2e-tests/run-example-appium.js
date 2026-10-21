@@ -3,9 +3,11 @@ const {
   artifactPath,
   getMetroPort,
   isMetroRunning,
-  saveScreenshot,
-  savePageSource,
 } = require('./helpers/utils');
+const {
+  loadSecretValues,
+  saveFailureArtifacts,
+} = require('./helpers/artifacts');
 const { relaunchApp } = require('./helpers/app');
 const {
   testSessionsComponentsPayment,
@@ -53,6 +55,7 @@ const TESTS = [
     );
   }
 
+  const secrets = loadSecretValues();
   const results = [];
   let driver;
 
@@ -74,13 +77,13 @@ const TESTS = [
         console.error(`==> [Test] FAIL: ${test.name}`);
         console.error(error);
         const slug = test.name.replace(/[^a-z0-9]+/gi, '-');
-        await savePageSource(
+        await saveFailureArtifacts(
           driver,
-          artifactPath(`appium_page_source_${slug}.xml`)
-        );
-        await saveScreenshot(
-          driver,
-          artifactPath(`appium_failure_${slug}.png`)
+          {
+            pageSourcePath: artifactPath(`appium_page_source_${slug}.xml`),
+            screenshotPath: artifactPath(`appium_failure_${slug}.png`),
+          },
+          secrets
         );
         results.push({ name: test.name, pass: false, error });
       }

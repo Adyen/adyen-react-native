@@ -7,7 +7,7 @@ const {
   tapBackToHome,
   TEST_CARD,
 } = require('../helpers/checkout');
-const { saveScreenshot } = require('../helpers/utils');
+const { saveSafeScreenshot } = require('../helpers/artifacts');
 const {
   testId,
   expectStatus,
@@ -124,7 +124,7 @@ async function testGiftcardInstances(driver) {
   for (const entry of entries) {
     await expectEntryRendered(driver, `payment-method-${entry.id}`);
   }
-  await saveScreenshot(
+  await saveSafeScreenshot(
     driver,
     path.join(
       ARTIFACT_DIR,

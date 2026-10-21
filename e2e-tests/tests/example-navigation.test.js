@@ -1,8 +1,11 @@
-const { checkForRNErrors, saveScreenshot } = require('../helpers/utils');
+const { artifactPath, checkForRNErrors } = require('../helpers/utils');
+const { saveSafeScreenshot } = require('../helpers/artifacts');
 const { openValidationHarness } = require('../helpers/app');
 
 const HARNESS_ROUTE = 'ValidationRoutes';
 const TABS = ['Sessions', 'Advanced', 'API-Only'];
+const saveScreenshot = (driver) =>
+  saveSafeScreenshot(driver, artifactPath('appium_rn_error.png'));
 
 function testId(driver, id) {
   return driver.isAndroid
