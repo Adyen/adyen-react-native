@@ -424,7 +424,7 @@ We strongly encourage you to contribute to this repository so everyone can benef
 - Resolved bug fixes and issues
 - General improvements
 
-Read the [contribution guidelines](CONTRIBUTING.md) to get started.
+Read the [contribution guidelines](CONTRIBUTING.md) to get started. To run the example app end-to-end tests, see [End-to-end tests](example/README.md#end-to-end-tests).
 
 # Support
 

@@ -67,3 +67,29 @@ Gemfile with the repository Ruby 3.2/Bundler toolchain. It scopes CocoaPods to X
 If everything is set up _correctly_, you should see the app running in your _Android Emulator_ or _iOS Simulator_ shortly provided you have set up your emulator/simulator correctly.
 
 This is one way to run your app — you can also run it directly from within Android Studio and Xcode respectively.
+
+## End-to-end tests
+
+The example app has a live end-to-end suite that runs against the Adyen TEST environment through Appium.
+
+### Run locally
+
+Before you start:
+
+* Boot an iOS Simulator or Android Emulator and install the example app on it (see Step 3).
+* Run Metro on port `8081` and Appium on port `4723`.
+* Write your credentials into `example/secrets.json` with `bash scripts/credentials.sh` from the repository root. The script reads `CLIENT_KEY`, `DEMO_SERVER_API_KEY`, `MERCHANT_ACCOUNT`, and `PUBLIC_KEY` from your environment. `secrets.json` is gitignored: never commit it and never print its contents.
+
+Then run the suite from the repository root:
+
+```bash
+# iOS
+PLATFORM_NAME=ios IOS_UDID=<simulator-udid> IOS_BUNDLE_ID=org.reactjs.native.example.AdyenExample node e2e-tests/run-example-appium.js
+
+# Android
+PLATFORM_NAME=android APP_PACKAGE=com.adyenexample node e2e-tests/run-example-appium.js
+```
+
+### Run on CI
+
+The `.github/workflows/e2e_example.yml` workflow runs the same suite on both platforms. It starts when a pull request has the `run-example-e2e` label, or when you trigger it manually with `workflow_dispatch`. It needs the repository secrets `ADYEN_CLIENT_KEY`, `ADYEN_PUBLIC_KEY`, `DEMO_SERVER_API_KEY`, and `MERCHANT_ACCOUNT`. Failure artifacts are uploaded with secret values redacted.
