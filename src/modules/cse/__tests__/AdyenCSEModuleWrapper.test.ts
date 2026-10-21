@@ -1,4 +1,18 @@
 import { describe, expect, test, jest, beforeEach } from '@jest/globals';
+
+jest.mock('../../../specs/NativeAdyenCSE', () => ({
+  __esModule: true,
+  default: {
+    encryptCard: jest.fn(),
+    encryptBin: jest.fn(),
+    validateCardNumber: jest.fn(),
+    validateCardExpiryDate: jest.fn(),
+    validateCardSecurityCode: jest.fn(),
+  },
+}));
+
+import NativeAdyenCSE from '../../../specs/NativeAdyenCSE';
+import { AdyenCSE } from '../AdyenCSEModule';
 import { AdyenCSEWrapper } from '../AdyenCSEModuleWrapper';
 
 /** Mock CSENativeModule */
@@ -277,5 +291,79 @@ describe('AdyenCSEModuleWrapper', () => {
 
       expect(result).toBe(false);
     });
+  });
+});
+
+describe('AdyenCSE encrypt and validate parity with the retired device route', () => {
+  const testCard = {
+    number: '4111111111111111',
+    expiryMonth: '03',
+    expiryYear: '2030',
+    cvv: '737',
+  };
+  const native = NativeAdyenCSE as unknown as ReturnType<
+    typeof createMockCSEModule
+  >;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    native.encryptCard.mockResolvedValue(
+      JSON.stringify({
+        number: 'adyenjs_number',
+        expiryMonth: 'adyenjs_month',
+        expiryYear: 'adyenjs_year',
+        cvv: 'adyenjs_cvv',
+      })
+    );
+    native.validateCardNumber.mockResolvedValue(true);
+    native.validateCardExpiryDate.mockResolvedValue(true);
+    native.validateCardSecurityCode.mockResolvedValue(true);
+  });
+
+  test('encrypts every card field and validates number, expiry and security code concurrently', async () => {
+    const [encrypted, number, expiry, securityCode] = await Promise.all([
+      AdyenCSE.encryptCard(testCard, 'test_public_key'),
+      AdyenCSE.validateCardNumber(testCard.number, true),
+      AdyenCSE.validateCardExpiryDate('03', '30'),
+      AdyenCSE.validateCardSecurityCode('737', 'visa'),
+    ]);
+
+    expect(encrypted).toEqual({
+      number: 'adyenjs_number',
+      expiryMonth: 'adyenjs_month',
+      expiryYear: 'adyenjs_year',
+      cvv: 'adyenjs_cvv',
+    });
+    expect([number, expiry, securityCode]).toEqual([true, true, true]);
+    expect(native.encryptCard).toHaveBeenCalledWith(
+      JSON.stringify(testCard),
+      'test_public_key'
+    );
+    expect(native.validateCardNumber).toHaveBeenCalledWith(
+      '4111111111111111',
+      true
+    );
+    expect(native.validateCardExpiryDate).toHaveBeenCalledWith('03', '30');
+    expect(native.validateCardSecurityCode).toHaveBeenCalledWith('737', 'visa');
+  });
+
+  test('reports a failed validation without failing the other checks', async () => {
+    native.validateCardNumber.mockResolvedValueOnce(false);
+
+    const results = await Promise.all([
+      AdyenCSE.validateCardNumber('4111111111111112', true),
+      AdyenCSE.validateCardExpiryDate('03', '30'),
+      AdyenCSE.validateCardSecurityCode('737', 'visa'),
+    ]);
+
+    expect(results).toEqual([false, true, true]);
+  });
+
+  test('propagates a native encryption rejection to the caller', async () => {
+    native.encryptCard.mockRejectedValueOnce(new Error('Invalid public key'));
+
+    await expect(AdyenCSE.encryptCard(testCard, 'bad_key')).rejects.toThrow(
+      'Invalid public key'
+    );
   });
 });
