@@ -1,4 +1,35 @@
 const fs = require('fs');
+const http = require('http');
+const { join: joinPath } = require('path');
+
+/** Resolves a file name inside E2E_ARTIFACT_DIR (default: the working directory). */
+function artifactPath(fileName) {
+  const dir = process.env.E2E_ARTIFACT_DIR || '.';
+  fs.mkdirSync(dir, { recursive: true });
+  return joinPath(dir, fileName);
+}
+
+function getMetroPort() {
+  return Number(process.env.METRO_PORT) || 8081;
+}
+
+/** Resolves true when a Metro bundler answers its status endpoint on `port`. */
+function isMetroRunning(port = getMetroPort()) {
+  return new Promise((resolve) => {
+    const request = http.get(
+      { host: '127.0.0.1', port, path: '/status', timeout: 3000 },
+      (response) => {
+        let body = '';
+        response.on('data', (chunk) => (body += chunk));
+        response.on('end', () =>
+          resolve(body.includes('packager-status:running'))
+        );
+      }
+    );
+    request.on('timeout', () => request.destroy());
+    request.on('error', () => resolve(false));
+  });
+}
 
 async function saveScreenshot(driver, path = './appium_failure.png') {
   try {
@@ -45,6 +76,9 @@ async function checkForRNErrors(driver, saveScreenshotFn) {
 }
 
 module.exports = {
+  artifactPath,
+  getMetroPort,
+  isMetroRunning,
   saveScreenshot,
   savePageSource,
   checkForRNErrors,

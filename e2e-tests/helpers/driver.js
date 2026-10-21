@@ -3,9 +3,10 @@ const { remote } = require('webdriverio');
 function getConfig() {
   const isAndroid = process.env.PLATFORM_NAME === 'android';
   const androidAppPackage = process.env.APP_PACKAGE || 'com.testproject';
-  const androidAppActivity = '.MainActivity';
+  const androidAppActivity = process.env.APP_ACTIVITY || '.MainActivity';
   const iosBundleId = process.env.IOS_BUNDLE_ID;
   const iosUdid = process.env.IOS_UDID;
+  const appiumPort = Number(process.env.APPIUM_PORT) || 4723;
 
   return {
     isAndroid,
@@ -13,6 +14,7 @@ function getConfig() {
     androidAppActivity,
     iosBundleId,
     iosUdid,
+    appiumPort,
   };
 }
 
@@ -24,6 +26,7 @@ async function createDriver() {
     androidAppActivity,
     iosBundleId,
     iosUdid,
+    appiumPort,
   } = config;
 
   const connectionRetryTimeout = isAndroid ? 240000 : 600000;
@@ -60,7 +63,7 @@ async function createDriver() {
     protocol: 'http',
     hostname: '127.0.0.1',
     path: '/',
-    port: Number(process.env.APPIUM_PORT) || 4723,
+    port: appiumPort,
     connectionRetryTimeout,
     connectionRetryCount,
     capabilities: capabilities,

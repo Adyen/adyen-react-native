@@ -6,14 +6,18 @@ const { getConfig } = require('./driver');
 const VALIDATION_HARNESS_ARGUMENT = 'validationHarness';
 const HARNESS_MENU_ID = 'validation-route-menu';
 
-function relaunchAndroidApp(appPackage, { validationHarness = false } = {}) {
+function relaunchAndroidApp(
+  appPackage,
+  appActivity,
+  { validationHarness = false } = {}
+) {
   execFileSync('adb', ['shell', 'am', 'force-stop', appPackage]);
   execFileSync('adb', [
     'shell',
     'am',
     'start',
     '-n',
-    `${appPackage}/.MainActivity`,
+    `${appPackage}/${appActivity}`,
     ...(validationHarness ? ['--ez', VALIDATION_HARNESS_ARGUMENT, 'true'] : []),
   ]);
 }
@@ -37,11 +41,11 @@ function relaunchIOSApp(bundleId, udid, { validationHarness = false } = {}) {
 }
 
 function relaunchApp(
-  { isAndroid, androidAppPackage, iosBundleId, iosUdid },
+  { isAndroid, androidAppPackage, androidAppActivity, iosBundleId, iosUdid },
   options = {}
 ) {
   if (isAndroid) {
-    relaunchAndroidApp(androidAppPackage, options);
+    relaunchAndroidApp(androidAppPackage, androidAppActivity, options);
   } else {
     relaunchIOSApp(iosBundleId, iosUdid, options);
   }

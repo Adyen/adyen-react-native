@@ -1,5 +1,11 @@
 const { createDriver, getConfig } = require('./helpers/driver');
-const { saveScreenshot, savePageSource } = require('./helpers/utils');
+const {
+  artifactPath,
+  getMetroPort,
+  isMetroRunning,
+  saveScreenshot,
+  savePageSource,
+} = require('./helpers/utils');
 const { relaunchApp } = require('./helpers/app');
 const {
   testSessionsComponentsPayment,
@@ -16,6 +22,8 @@ const { testCapabilityRoutes } = require('./tests/capability-routes.test');
 
 // Runs payment-flow tests against the real example/ app (unlike run-appium.js, which uses a
 // scaffolded fixture app). Reuses helpers/driver.js and helpers/utils.js conventions.
+// Environment: PLATFORM_NAME, IOS_UDID, IOS_BUNDLE_ID, APP_PACKAGE, APP_ACTIVITY (.MainActivity),
+// APPIUM_PORT (4723), METRO_PORT (8081), E2E_ARTIFACT_DIR (working directory).
 const TESTS = [
   { name: 'Example navigation smoke', run: testExampleNavigation },
   { name: 'Sessions Components (Card)', run: testSessionsComponentsPayment },
@@ -30,11 +38,20 @@ const TESTS = [
 
 (async () => {
   const config = getConfig();
-  const { isAndroid } = config;
+  const { isAndroid, appiumPort } = config;
+  const metroPort = getMetroPort();
 
   console.log(
     `\n==> [Test] Running example app payment tests on ${isAndroid ? 'Android' : 'iOS'}...`
   );
+  console.log(
+    `==> [Test] Appium port ${appiumPort}, Metro port ${metroPort}, artifacts in ${artifactPath('')}`
+  );
+  if (!(await isMetroRunning(metroPort))) {
+    console.warn(
+      `==> [Test] WARNING: Metro is not answering on port ${metroPort}; the app may load no or a foreign bundle`
+    );
+  }
 
   const results = [];
   let driver;
@@ -56,13 +73,14 @@ const TESTS = [
       } catch (error) {
         console.error(`==> [Test] FAIL: ${test.name}`);
         console.error(error);
+        const slug = test.name.replace(/[^a-z0-9]+/gi, '-');
         await savePageSource(
           driver,
-          `./appium_page_source_${test.name.replace(/[^a-z0-9]+/gi, '-')}.xml`
+          artifactPath(`appium_page_source_${slug}.xml`)
         );
         await saveScreenshot(
           driver,
-          `./appium_failure_${test.name.replace(/[^a-z0-9]+/gi, '-')}.png`
+          artifactPath(`appium_failure_${slug}.png`)
         );
         results.push({ name: test.name, pass: false, error });
       }

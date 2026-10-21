@@ -1,0 +1,301 @@
+name: Example E2E Tests
+permissions:
+  contents: read
+
+# Runs e2e-tests/run-example-appium.js against the example/ app on a live Adyen TEST account.
+#
+# Required repository secrets (GitHub: Settings > Secrets and variables > Actions >
+# Repository secrets). They are written into the gitignored example/secrets.json by
+# scripts/credentials.sh and are never printed:
+#   ADYEN_CLIENT_KEY     - TEST client key
+#   ADYEN_PUBLIC_KEY     - TEST client-side encryption public key
+#   DEMO_SERVER_API_KEY  - TEST Checkout API key used by the example's merchant-server calls
+#   MERCHANT_ACCOUNT     - TEST merchant account name
+#
+# Trigger manually (workflow_dispatch) or add the `run-example-e2e` label to a pull request.
+# Fork pull requests receive no secrets, so the secrets check fails there by design.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+env:
+  APPIUM_VERSION: '3.4.2'
+  APPIUM_PORT: 4723
+  # Debug Android builds load the bundle from 10.0.2.2:8081, so Android must keep 8081.
+  METRO_PORT: 8081
+  # Apple Pay is not exercised, but checkout setup rejects an empty merchant identifier.
+  APPLE_MERCHANT_ID_PLACEHOLDER: merchant.com.adyen.poc.placeholder
+
+jobs:
+  # ====================================================
+  # JOB 1: Android (KVM emulator)
+  # ====================================================
+  android:
+    name: Android example e2e
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'run-example-e2e') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-example-e2e'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    concurrency:
+      group: e2e-example-android-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    env:
+      ANDROID_API_LEVEL: 35
+      APPIUM_UIAUTOMATOR2_VERSION: '7.5.2'
+      PLATFORM_NAME: android
+      APP_PACKAGE: com.adyenexample
+      APP_ACTIVITY: .MainActivity
+      E2E_ARTIFACT_DIR: ${{ github.workspace }}/e2e-artifacts
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read Node version
+        id: node-version
+        run: echo "value=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Android Emulator
+        uses: ./.github/actions/setup-android-emulator
+        with:
+          node-version: ${{ steps.node-version.outputs.value }}
+          android-api-level: ${{ env.ANDROID_API_LEVEL }}
+
+      - name: Install dependencies
+        run: |
+          yarn install --frozen-lockfile
+
+      - name: Write example secrets
+        env:
+          CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
+          PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
+          DEMO_SERVER_API_KEY: ${{ secrets.DEMO_SERVER_API_KEY }}
+          MERCHANT_ACCOUNT: ${{ secrets.MERCHANT_ACCOUNT }}
+        run: |
+          missing=0
+          for name in CLIENT_KEY PUBLIC_KEY DEMO_SERVER_API_KEY MERCHANT_ACCOUNT; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Secret for $name is empty - add the repository secrets listed at the top of e2e_example.yml"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ]
+          bash scripts/credentials.sh
+          node -e "const f='example/secrets.json';const s=require('./'+f);if(!s.appleMerchantId){s.appleMerchantId=process.env.APPLE_MERCHANT_ID_PLACEHOLDER;require('fs').writeFileSync(f,JSON.stringify(s,null,2));}"
+
+      - name: Build example APK
+        working-directory: example/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+
+      - name: Setup Appium
+        run: |
+          npm i -g appium@${{ env.APPIUM_VERSION }}
+          appium driver install uiautomator2@${{ env.APPIUM_UIAUTOMATOR2_VERSION }}
+
+      - name: Start Metro
+        working-directory: example
+        run: bash ../e2e-tests/scripts/start_metro.sh "$METRO_PORT"
+
+      - name: Start Appium
+        run: bash e2e-tests/scripts/start_appium.sh "$APPIUM_PORT" 90
+
+      - name: Run Android example e2e
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.ANDROID_API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Each line runs in its own shell.
+          script: |
+            adb install -r example/android/app/build/outputs/apk/debug/app-debug.apk
+            adb reverse tcp:$METRO_PORT tcp:$METRO_PORT
+            find "$HOME/.appium" -name settings_apk-debug.apk | head -n 1 | xargs -r -I{} adb install -r -t -g {}
+            adb shell am start -n $APP_PACKAGE/$APP_ACTIVITY
+            node e2e-tests/run-example-appium.js
+
+      - name: Upload e2e artifacts (Android)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e_example_android
+          path: |
+            e2e-artifacts/
+            example/metro.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ====================================================
+  # JOB 2: iOS xcframeworks (cached; same producer as pr_check.yml)
+  # ====================================================
+  ios-frameworks:
+    name: Build iOS xcframeworks
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'run-example-e2e') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-example-e2e'))
+    uses: ./.github/workflows/build_ios_frameworks.yml
+
+  # ====================================================
+  # JOB 3: iOS (pinned iOS 26.x simulator)
+  # ====================================================
+  ios:
+    name: iOS example e2e
+    needs: [ios-frameworks]
+    runs-on: macos-26
+    timeout-minutes: 90
+    concurrency:
+      group: e2e-example-ios-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    env:
+      # Pinned on purpose: React Native templates without UIScene adoption crash on iOS 27.x.
+      IOS_RUNTIME: 'iOS 26'
+      IOS_RUNTIME_ID_PREFIX: com.apple.CoreSimulator.SimRuntime.iOS-26-
+      IOS_DEVICE_PATTERN: iPhone
+      PLATFORM_NAME: ios
+      IOS_BUNDLE_ID: org.reactjs.native.example.AdyenExample
+      E2E_ARTIFACT_DIR: ${{ github.workspace }}/e2e-artifacts
+      RCT_NO_LAUNCH_PACKAGER: 'true'
+      buildFolder: ${{ github.workspace }}/example/ios/DerivedData
+      buildLogPath: ${{ github.workspace }}/xcodebuild.log
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: |
+          yarn install --frozen-lockfile
+
+      - name: Read pinned adyen-ios version
+        id: adyen-ios-version
+        run: echo "value=$(jq -r .adyen.ios package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore iOS xcframeworks cache
+        id: ios-frameworks-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ios/frameworks
+          key: ios-frameworks-${{ steps.adyen-ios-version.outputs.value }}-testable
+
+      - name: Fail if iOS xcframeworks cache is missing
+        if: steps.ios-frameworks-cache.outputs.cache-hit != 'true'
+        run: |
+          echo "ios/frameworks/ (testable) cache miss - check build_ios_frameworks.yml's logs." >&2
+          exit 1
+
+      - uses: actions/cache@v6
+        id: pods-cache
+        with:
+          path: |
+            example/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ hashFiles('example/ios/Podfile.lock') }}
+          restore-keys: pods-
+
+      - name: Pod install
+        working-directory: example/ios
+        run: |
+          if [ "${{ steps.pods-cache.outputs.cache-hit }}" != "true" ]; then
+            pod install --repo-update
+          else
+            pod install
+          fi
+
+      - name: Write example secrets
+        env:
+          CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
+          PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
+          DEMO_SERVER_API_KEY: ${{ secrets.DEMO_SERVER_API_KEY }}
+          MERCHANT_ACCOUNT: ${{ secrets.MERCHANT_ACCOUNT }}
+        run: |
+          missing=0
+          for name in CLIENT_KEY PUBLIC_KEY DEMO_SERVER_API_KEY MERCHANT_ACCOUNT; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Secret for $name is empty - add the repository secrets listed at the top of e2e_example.yml"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ]
+          bash scripts/credentials.sh
+          node -e "const f='example/secrets.json';const s=require('./'+f);if(!s.appleMerchantId){s.appleMerchantId=process.env.APPLE_MERCHANT_ID_PLACEHOLDER;require('fs').writeFileSync(f,JSON.stringify(s,null,2));}"
+
+      # resolve_ios_simulator.sh can pick a device outside the requested runtime when nothing
+      # matches, so the resolved UDID is checked against the pinned runtime before use.
+      - name: Resolve iOS 26.x simulator
+        id: simulator
+        run: |
+          UDID=$(bash e2e-tests/scripts/resolve_ios_simulator.sh "$IOS_DEVICE_PATTERN" "$IOS_RUNTIME")
+          RUNTIME=$(xcrun simctl list devices -j | jq -r --arg udid "$UDID" \
+            '.devices | to_entries[] | select(any(.value[]; .udid == $udid)) | .key')
+          case "$RUNTIME" in
+            "$IOS_RUNTIME_ID_PREFIX"*) echo "== Using $UDID on $RUNTIME" ;;
+            *) echo "::error::Simulator $UDID is on '$RUNTIME', not $IOS_RUNTIME.x"; exit 1 ;;
+          esac
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Boot simulator
+        run: |
+          xcrun simctl boot "${{ steps.simulator.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.simulator.outputs.udid }}" -b
+
+      - name: Build example app
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace example/ios/AdyenExample.xcworkspace \
+            -scheme AdyenExample \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -derivedDataPath "$buildFolder" 2>&1 \
+            | tee "$buildLogPath" \
+            | xcbeautify --renderer github-actions
+
+      - name: Install example app
+        run: |
+          APP_PATH=$(find "$buildFolder/Build/Products/Debug-iphonesimulator" \
+            example/ios/Build/Products/Debug-iphonesimulator \
+            -maxdepth 1 -name AdyenExample.app 2>/dev/null | head -n 1)
+          [ -n "$APP_PATH" ] || { echo "::error::AdyenExample.app not found" >&2; exit 1; }
+          xcrun simctl install "${{ steps.simulator.outputs.udid }}" "$APP_PATH"
+
+      - name: Start Metro
+        working-directory: example
+        run: bash ../e2e-tests/scripts/start_metro.sh "$METRO_PORT"
+
+      - name: Launch example app
+        run: xcrun simctl launch "${{ steps.simulator.outputs.udid }}" "$IOS_BUNDLE_ID"
+
+      - name: Setup Appium
+        run: |
+          npm i -g appium@${{ env.APPIUM_VERSION }}
+          appium driver install xcuitest
+
+      - name: Start Appium
+        run: bash e2e-tests/scripts/start_appium.sh "$APPIUM_PORT" 90
+
+      - name: Run iOS example e2e
+        env:
+          IOS_UDID: ${{ steps.simulator.outputs.udid }}
+        run: node e2e-tests/run-example-appium.js
+
+      - name: Upload e2e artifacts (iOS)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e_example_ios
+          path: |
+            e2e-artifacts/
+            example/metro.log
+            xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
