@@ -10,10 +10,17 @@ const {
 const { saveSafeScreenshot } = require('../helpers/artifacts');
 const {
   testId,
+  statusId,
   expectStatus,
+  expectAnyStatus,
   clickControl,
 } = require('./validation-routes.test');
 const { openValidationHarness } = require('../helpers/app');
+const {
+  fullModeOnly,
+  isDemoBackend,
+  isStressMode,
+} = require('../helpers/mode');
 
 // The contract pins five same-type giftcard instances; the live account may add more brands.
 const MIN_GIFTCARD_COUNT = 5;
@@ -134,6 +141,17 @@ async function testGiftcardInstances(driver) {
   await exitRoute(driver);
 }
 
+// Wallet controllers such as paywithgoogle render a button rather than text fields.
+const TEXT_INPUT_TYPES = new Set(['scheme', 'card']);
+
+async function hasTextInputs(driver, index) {
+  if (!isDemoBackend()) return true;
+  const type = (
+    await readText(driver, `validation-mounted-type-${index}`)
+  ).trim();
+  return TEXT_INPUT_TYPES.has(type);
+}
+
 async function expectControllerContent(driver, index, minimumHeight) {
   const id = `validation-mounted-${index}`;
   await scrollToId(driver, id);
@@ -141,7 +159,7 @@ async function expectControllerContent(driver, index, minimumHeight) {
   if (box.height <= minimumHeight) {
     throw new Error(`Controller view ${index} did not render content`);
   }
-  if (driver.isAndroid) {
+  if (driver.isAndroid && (await hasTextInputs(driver, index))) {
     const input = await driver.$(
       `android=new UiSelector().resourceId("${id}").childSelector(new UiSelector().className("android.widget.EditText"))`
     );
@@ -150,12 +168,41 @@ async function expectControllerContent(driver, index, minimumHeight) {
   return box;
 }
 
-/** Mounts a card controller and a second supported controller with its own view. */
+/**
+ * Mounts a card controller and a second supported controller with its own view. Resolves false
+ * when the demo backend offers no second embeddable method.
+ */
 async function testMultiMount(driver) {
   await openCapabilityRoute(driver, 'validation-route-multi-mount');
-  await expectStatus(driver, 'multi-mount-ready', 60000);
+  if (isDemoBackend()) {
+    // The demo backend may offer no second method that embeds with its own view (iOS probe).
+    await expectAnyStatus(
+      driver,
+      ['multi-mount-ready', 'multi-mount-no-second-method'],
+      60000
+    );
+    if (
+      await (
+        await driver.$(statusId(driver, 'multi-mount-no-second-method'))
+      ).isExisting()
+    ) {
+      console.log(
+        `==> [Test] SKIP (skipped by environment, demo backend): Multi-mount has no second embeddable method (${await readText(
+          driver,
+          'validation-detail-0'
+        )})`
+      );
+      await exitRoute(driver);
+      return false;
+    }
+  } else {
+    await expectStatus(driver, 'multi-mount-ready', 60000);
+  }
   console.log(
-    `==> [Test] Mounted together: ${await readText(driver, 'validation-detail-0')}`
+    `==> [Test] Mounted together: ${await readText(
+      driver,
+      'validation-detail-0'
+    )}`
   );
   const minimumHeight =
     (await bounds(driver, 'validation-mounted-type-0')).height * 2;
@@ -170,6 +217,7 @@ async function testMultiMount(driver) {
     }
   }
   await exitRoute(driver);
+  return true;
 }
 
 async function payWithStoredCard(driver) {
@@ -208,7 +256,10 @@ async function testStoredController(driver) {
   await clickControl(driver, 'validation-stored-load');
   await expectStatus(driver, 'stored-controller-ready', 60000);
   console.log(
-    `==> [Test] Fresh checkout: ${await readText(driver, 'validation-detail-0')}`
+    `==> [Test] Fresh checkout: ${await readText(
+      driver,
+      'validation-detail-0'
+    )}`
   );
   await payWithStoredCard(driver);
   const resultCode = await waitForResultCode(driver, 90000);
@@ -228,20 +279,29 @@ async function testAutoSubmit(driver) {
   await openCapabilityRoute(driver, 'validation-route-auto-submit');
   await expectStatus(driver, 'auto-submit-skipped-by-environment', 60000);
   console.log(
-    `==> [Test] Auto-submit skipped by environment (${await readText(driver, 'validation-detail-0')})`
+    `==> [Test] Auto-submit skipped by environment (${await readText(
+      driver,
+      'validation-detail-0'
+    )})`
   );
   await exitRoute(driver);
 }
 
 async function testCapabilityRoutes(driver, _isAndroid) {
   await openValidationHarness(driver);
-  await testGiftcardInstances(driver);
-  await testMultiMount(driver);
-  await testAutoSubmit(driver);
-  await testStoredController(driver);
+  await fullModeOnly('Giftcard instances', () => testGiftcardInstances(driver));
+  const multiMounted = await testMultiMount(driver);
+  await fullModeOnly('Auto-submit capability', () => testAutoSubmit(driver));
+  await fullModeOnly('Stored controller payment', () =>
+    testStoredController(driver)
+  );
 
   console.log(
-    '==> [Test] SUCCESS: Giftcard instances, multi-mount, auto-submit capability, and stored controller payment.'
+    isStressMode()
+      ? `==> [Test] SUCCESS: Multi-mount ${
+          multiMounted ? 'verified' : 'skipped by environment'
+        }.`
+      : '==> [Test] SUCCESS: Giftcard instances, multi-mount, auto-submit capability, and stored controller payment.'
   );
 }
 

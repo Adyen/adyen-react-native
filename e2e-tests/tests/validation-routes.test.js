@@ -5,6 +5,7 @@ const {
   tapBackToHome,
 } = require('../helpers/checkout');
 const { openValidationHarness } = require('../helpers/app');
+const { fullModeOnly, isStressMode } = require('../helpers/mode');
 
 function testId(driver, id) {
   return driver.isAndroid
@@ -218,60 +219,71 @@ async function runHeadlessPayment(driver, routeId) {
 }
 
 /**
+ * Uses the SDK's stable accessibility labels and route state labels, never coordinates, to prove
+ * that the correlated search and confirmation callbacks run before the real card payment completes.
+ */
+async function runIOSAddressLookupPayment(driver) {
+  const lookupRoute = await driver.$(
+    testId(driver, 'validation-route-address-lookup')
+  );
+  await lookupRoute.waitForDisplayed({ timeout: 15000 });
+  await lookupRoute.click();
+  await expectStatus(driver, 'lookup-ready');
+
+  // The iOS Card Component supplies these published accessibility identifiers.
+  await fillCardDetails(driver);
+  const address = await driver.$('~AdyenCard.CardComponent.billingAddress');
+  await address.waitForDisplayed({ timeout: 30000 });
+  await address.click();
+
+  const lookupField = await driver.$('~Search for your address');
+  await lookupField.waitForDisplayed({ timeout: 30000 });
+  await lookupField.addValue('Damrak');
+  await driver.keys('Return');
+  await expectStatus(driver, 'lookup-query-received');
+
+  const candidate = await driver.$(
+    '-ios predicate string:label CONTAINS "Damrak"'
+  );
+  await candidate.waitForDisplayed({ timeout: 30000 });
+  await candidate.click();
+  await expectStatus(driver, 'lookup-candidate-confirmed');
+
+  const confirmAddress = await driver.$('~Done');
+  await confirmAddress.waitForDisplayed({ timeout: 30000 });
+  await confirmAddress.click();
+
+  await tapPayButton(driver);
+  const lookupResult = await waitForResultCode(driver);
+  if (!/authorised/i.test(lookupResult)) {
+    throw new Error(
+      `Expected the address lookup payment to be Authorised, got "${lookupResult}"`
+    );
+  }
+  await tapBackToHome(driver);
+}
+
+/**
  * Exercises the example-only lifecycle and standalone controls entirely through accessibility
- * selectors. The iOS lookup flow uses the SDK's stable accessibility labels and route state
- * labels, never coordinates, to prove that the correlated search and confirmation callbacks run
- * before the real card payment completes.
+ * selectors. Stress mode keeps the lifecycle scenarios (view recycling, contention ordering,
+ * fresh checkout) and skips the payment, lookup, and 3DS2 journeys.
  */
 async function testValidationRoutes(driver, isAndroid) {
   await openValidationHarness(driver);
 
   if (!isAndroid) {
-    const lookupRoute = await driver.$(
-      testId(driver, 'validation-route-address-lookup')
-    );
-    await lookupRoute.waitForDisplayed({ timeout: 15000 });
-    await lookupRoute.click();
-    await expectStatus(driver, 'lookup-ready');
-
-    // The iOS Card Component supplies these published accessibility identifiers.
-    await fillCardDetails(driver);
-    const address = await driver.$('~AdyenCard.CardComponent.billingAddress');
-    await address.waitForDisplayed({ timeout: 30000 });
-    await address.click();
-
-    const lookupField = await driver.$('~Search for your address');
-    await lookupField.waitForDisplayed({ timeout: 30000 });
-    await lookupField.addValue('Damrak');
-    await driver.keys('Return');
-    await expectStatus(driver, 'lookup-query-received');
-
-    const candidate = await driver.$(
-      '-ios predicate string:label CONTAINS "Damrak"'
-    );
-    await candidate.waitForDisplayed({ timeout: 30000 });
-    await candidate.click();
-    await expectStatus(driver, 'lookup-candidate-confirmed');
-
-    const confirmAddress = await driver.$('~Done');
-    await confirmAddress.waitForDisplayed({ timeout: 30000 });
-    await confirmAddress.click();
-
-    await tapPayButton(driver);
-    const lookupResult = await waitForResultCode(driver);
-    if (!/authorised/i.test(lookupResult)) {
-      throw new Error(
-        `Expected the address lookup payment to be Authorised, got "${lookupResult}"`
-      );
-    }
-    await tapBackToHome(driver);
-    await openValidationHarness(driver);
+    await fullModeOnly('iOS address lookup payment', async () => {
+      await runIOSAddressLookupPayment(driver);
+      await openValidationHarness(driver);
+    });
   }
 
-  await runHeadlessPayment(driver, 'validation-route-headless-sessions');
-  await openValidationHarness(driver);
-  await runHeadlessPayment(driver, 'validation-route-headless-advanced');
-  await openValidationHarness(driver);
+  await fullModeOnly('Headless sessions and advanced payments', async () => {
+    await runHeadlessPayment(driver, 'validation-route-headless-sessions');
+    await openValidationHarness(driver);
+    await runHeadlessPayment(driver, 'validation-route-headless-advanced');
+    await openValidationHarness(driver);
+  });
 
   await openRoute(driver, 'validation-route-lifecycle');
   await expectStatus(driver, 'embedded-ready');
@@ -295,17 +307,19 @@ async function testValidationRoutes(driver, isAndroid) {
   await expectStatus(driver, 'presenter-unmounted');
   await expectOldPresenterInactive(driver);
 
-  await clickControl(driver, 'validation-start-action');
-  await expectStandaloneActionVisible(driver);
-  if (isAndroid) {
-    await driver.back();
-  } else {
-    await cancelIOSStandaloneAction(driver);
-  }
-  await expectAnyStatus(driver, [
-    'standalone-action-cancelled',
-    'standalone-action-completed',
-  ]);
+  await fullModeOnly('Standalone 3DS2 action', async () => {
+    await clickControl(driver, 'validation-start-action');
+    await expectStandaloneActionVisible(driver);
+    if (isAndroid) {
+      await driver.back();
+    } else {
+      await cancelIOSStandaloneAction(driver);
+    }
+    await expectAnyStatus(driver, [
+      'standalone-action-cancelled',
+      'standalone-action-completed',
+    ]);
+  });
 
   await clickControl(driver, 'validation-headless-contention');
   await expectContentionWhileOwnerActive(driver);
@@ -325,7 +339,9 @@ async function testValidationRoutes(driver, isAndroid) {
   await clickControl(driver, 'validation-exit');
 
   console.log(
-    '==> [Test] SUCCESS: Lookup, headless outcomes, view recycling, standalone Action, contention ordering, and fresh checkout controls are selector-driven.'
+    isStressMode()
+      ? '==> [Test] SUCCESS: View recycling, contention ordering, and fresh checkout controls are selector-driven.'
+      : '==> [Test] SUCCESS: Lookup, headless outcomes, view recycling, standalone Action, contention ordering, and fresh checkout controls are selector-driven.'
   );
 }
 
@@ -334,5 +350,6 @@ module.exports = {
   testId,
   statusId,
   expectStatus,
+  expectAnyStatus,
   clickControl,
 };

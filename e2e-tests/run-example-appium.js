@@ -9,6 +9,7 @@ const {
   saveFailureArtifacts,
 } = require('./helpers/artifacts');
 const { relaunchApp } = require('./helpers/app');
+const { getBackend, getSuiteMode } = require('./helpers/mode');
 const {
   testSessionsComponentsPayment,
 } = require('./tests/sessions-components-payment.test');
@@ -25,31 +26,57 @@ const { testCapabilityRoutes } = require('./tests/capability-routes.test');
 // Runs payment-flow tests against the real example/ app (unlike run-appium.js, which uses a
 // scaffolded fixture app). Reuses helpers/driver.js and helpers/utils.js conventions.
 // Environment: PLATFORM_NAME, IOS_UDID, IOS_BUNDLE_ID, APP_PACKAGE, APP_ACTIVITY (.MainActivity),
-// APPIUM_PORT (4723), METRO_PORT (8081), E2E_ARTIFACT_DIR (working directory).
+// APPIUM_PORT (4723), METRO_PORT (8081), E2E_ARTIFACT_DIR (working directory),
+// E2E_EXAMPLE_MODE (full | stress), E2E_EXAMPLE_BACKEND (direct | netlify); see helpers/mode.js.
+// `stress` specs run in stress mode too; their business scenarios are skipped inside the spec.
 const TESTS = [
-  { name: 'Example navigation smoke', run: testExampleNavigation },
-  { name: 'Sessions Components (Card)', run: testSessionsComponentsPayment },
-  { name: 'Advanced Checkout (Card)', run: testAdvancedCheckoutPayment },
+  {
+    name: 'Example navigation smoke',
+    run: testExampleNavigation,
+    stress: true,
+  },
+  {
+    name: 'Sessions Components (Card)',
+    run: testSessionsComponentsPayment,
+    stress: false,
+  },
+  {
+    name: 'Advanced Checkout (Card)',
+    run: testAdvancedCheckoutPayment,
+    stress: false,
+  },
   {
     name: 'Drop-in and unsupported outcomes',
     run: testDropInAndUnsupportedFlows,
+    stress: false,
   },
-  { name: 'Validation routes', run: testValidationRoutes },
-  { name: 'Capability routes', run: testCapabilityRoutes },
+  { name: 'Validation routes', run: testValidationRoutes, stress: true },
+  { name: 'Capability routes', run: testCapabilityRoutes, stress: true },
 ];
 
 (async () => {
   const config = getConfig();
   const { isAndroid, appiumPort } = config;
   const metroPort = getMetroPort();
+  const mode = getSuiteMode();
+  const backend = getBackend();
+  const tests = TESTS.filter((test) => mode === 'full' || test.stress);
 
   console.log(
-    `\n==> [Test] Running example app payment tests on ${isAndroid ? 'Android' : 'iOS'}...`
+    `\n==> [Test] Running example app payment tests on ${
+      isAndroid ? 'Android' : 'iOS'
+    }...`
   );
   console.log(
-    `==> [Test] Appium port ${appiumPort}, Metro port ${metroPort}, artifacts in ${artifactPath('')}`
+    `==> [Test] Suite mode ${mode} (${tests.length}/${TESTS.length} specs), backend ${backend}`
   );
-  if (!(await isMetroRunning(metroPort))) {
+  console.log(
+    `==> [Test] Appium port ${appiumPort}, Metro port ${metroPort}, artifacts in ${artifactPath(
+      ''
+    )}`
+  );
+  // The netlify flavor is a Release build with an embedded bundle, so Metro is not used.
+  if (backend === 'direct' && !(await isMetroRunning(metroPort))) {
     console.warn(
       `==> [Test] WARNING: Metro is not answering on port ${metroPort}; the app may load no or a foreign bundle`
     );
@@ -67,7 +94,7 @@ const TESTS = [
 
     ({ driver } = await createDriver());
 
-    for (const test of TESTS) {
+    for (const test of tests) {
       console.log(`\n==> [Test] Running: ${test.name}`);
       try {
         await test.run(driver, isAndroid);
