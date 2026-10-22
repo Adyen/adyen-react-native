@@ -170,11 +170,11 @@ async function expectControllerContent(driver, index, minimumHeight) {
 
 /**
  * Mounts a card controller and a second supported controller with its own view. Resolves false
- * when the demo backend offers no second embeddable method.
+ * only on iOS when the demo backend offers no second embeddable method.
  */
 async function testMultiMount(driver) {
   await openCapabilityRoute(driver, 'validation-route-multi-mount');
-  if (isDemoBackend()) {
+  if (driver.isIOS && isDemoBackend()) {
     // The demo backend may offer no second method that embeds with its own view (iOS probe).
     await expectAnyStatus(
       driver,
