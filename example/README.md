@@ -95,6 +95,31 @@ PLATFORM_NAME=ios IOS_UDID=<simulator-udid> IOS_BUNDLE_ID=org.reactjs.native.exa
 PLATFORM_NAME=android APP_PACKAGE=com.adyenexample node e2e-tests/run-example-appium.js
 ```
 
+These commands run the full suite, including the payment journeys, against your own Adyen TEST account.
+
+### Run the netlify stress mode
+
+CI runs a quicker stress suite against the public MyStore demo backend instead of your own account. It covers example navigation and the validation-harness lifecycle scenarios; payment and other business-logic journeys are skipped in this mode, not removed.
+
+This mode uses the netlify flavor of the app (`index.netlify.js`), which only exists in Release builds because Debug builds load `index.js` from Metro. The Release app embeds its JavaScript bundle, so Metro is not needed. The flavor reads `netlifyClientKey` from `example/secrets.json` when it is set, and otherwise uses the committed public demo client key, so it needs no credentials of your own. `scripts/credentials.sh` writes `netlifyClientKey` only when `NETLIFY_CLIENT_KEY` is set, and it accepts an empty environment. The placeholder `appleMerchantId` step above still applies. You can also pass the placeholder as `APPLE_MERCHANT_ID` to `scripts/credentials.sh`.
+
+Build and install the Release app (`yarn android:netlify` and `yarn ios:netlify` from `example/` build the same flavor), then run the suite with the stress and netlify settings. On iOS, the Release bundle ID is `com.adyen.example.AdyenExample`.
+
+```bash
+# iOS
+E2E_EXAMPLE_MODE=stress E2E_EXAMPLE_BACKEND=netlify PLATFORM_NAME=ios IOS_UDID=<simulator-udid> IOS_BUNDLE_ID=com.adyen.example.AdyenExample node e2e-tests/run-example-appium.js
+
+# Android
+E2E_EXAMPLE_MODE=stress E2E_EXAMPLE_BACKEND=netlify PLATFORM_NAME=android APP_PACKAGE=com.adyenexample node e2e-tests/run-example-appium.js
+```
+
+The runner also reads `APPIUM_PORT` (default `4723`), `METRO_PORT` (default `8081`), and `E2E_ARTIFACT_DIR` (default: the working directory).
+
 ### Run on CI
 
-The `.github/workflows/e2e_example.yml` workflow runs the same suite on both platforms. It starts when a pull request has the `run-example-e2e` label, or when you trigger it manually with `workflow_dispatch`. It needs the repository secrets `ADYEN_CLIENT_KEY`, `ADYEN_PUBLIC_KEY`, `DEMO_SERVER_API_KEY`, and `MERCHANT_ACCOUNT`. Failure artifacts are uploaded with secret values redacted.
+The `.github/workflows/e2e_example.yml` workflow runs on both platforms when a pull request has the `run-example-e2e` label, or when you trigger it manually with `workflow_dispatch`.
+
+* By default, it runs the netlify stress mode. It needs no repository secrets.
+* If you trigger it manually with the `backend` input set to `direct`, it builds the Debug app with Metro and runs the full suite against your own TEST account. This mode needs the repository secrets `ADYEN_CLIENT_KEY`, `ADYEN_PUBLIC_KEY`, `DEMO_SERVER_API_KEY`, and `MERCHANT_ACCOUNT`, and it fails at the start with a message naming any that are missing.
+
+Failure artifacts are uploaded with secret values redacted.
