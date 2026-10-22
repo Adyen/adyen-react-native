@@ -12,6 +12,7 @@ if [ -z "$platform" ] || [ -z "$version" ]; then
 fi
 
 PROJECT_NAME='TestProject'
+IOS_DEPLOYMENT_TARGET='16.0'
 
 if [ "$platform" = "expo" ]; then
     echo "== Building Expo $version"
@@ -35,6 +36,15 @@ else
     if grep -q '\$(TOOLCHAIN_DIR)/usr/lib/swift/\$(PLATFORM_NAME)' "$project_file"; then
         perl -0pi -e 's/\$\(TOOLCHAIN_DIR\)(\/usr\/lib\/swift\/\$\(PLATFORM_NAME\))/\$(DT_TOOLCHAIN_DIR)$1/g' "$project_file"
     fi
+
+    # The SDK podspec requires iOS 16.0; RN templates default to an older deployment target.
+    echo "== Raise iOS deployment target to $IOS_DEPLOYMENT_TARGET"
+    perl -pi -e "s/^platform :ios, min_ios_version_supported\$/platform :ios, ['$IOS_DEPLOYMENT_TARGET', min_ios_version_supported].max/" "$path/ios/Podfile"
+    perl -pi -e "s/IPHONEOS_DEPLOYMENT_TARGET = (\d+(?:\.\d+)?);/'IPHONEOS_DEPLOYMENT_TARGET = ' . (\$1 < $IOS_DEPLOYMENT_TARGET ? '$IOS_DEPLOYMENT_TARGET' : \$1) . ';'/ge" "$project_file"
+    grep -q "'$IOS_DEPLOYMENT_TARGET', min_ios_version_supported" "$path/ios/Podfile" || {
+        echo "Error: could not raise the Podfile iOS platform"
+        exit 1
+    }
 
     cd $path || exit 1
     

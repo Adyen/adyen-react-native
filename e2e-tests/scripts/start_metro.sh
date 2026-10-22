@@ -7,6 +7,9 @@ METRO_LOG="metro.log"
 
 echo "== Start Metro on port $PORT"
 yarn start --port "$PORT" > "$METRO_LOG" 2>&1 &
+if [ -n "${METRO_PID_FILE:-}" ]; then
+  printf '%s\n' "$!" > "$METRO_PID_FILE"
+fi
 
 for i in {1..60}; do
   if nc -z 127.0.0.1 "$PORT"; then

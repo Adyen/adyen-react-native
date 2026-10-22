@@ -71,8 +71,8 @@ jobs:
       version: ${{ matrix.version }}
       node-version: ${{ matrix.node-version }}
     secrets:
-      ADYEN_CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
-      ADYEN_PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
+      FIXTURE_ADYEN_CLIENT_KEY: ${{ secrets.FIXTURE_ADYEN_CLIENT_KEY }}
+      FIXTURE_ADYEN_PUBLIC_KEY: ${{ secrets.FIXTURE_ADYEN_PUBLIC_KEY }}
 
   e2e-expo:
     name: Expo
@@ -88,5 +88,5 @@ jobs:
       version: ${{ matrix.version }}
       node-version: ${{ vars.NODE_VERSION }}
     secrets:
-      ADYEN_CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
-      ADYEN_PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
+      FIXTURE_ADYEN_CLIENT_KEY: ${{ secrets.FIXTURE_ADYEN_CLIENT_KEY }}
+      FIXTURE_ADYEN_PUBLIC_KEY: ${{ secrets.FIXTURE_ADYEN_PUBLIC_KEY }}

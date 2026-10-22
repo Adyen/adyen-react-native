@@ -73,8 +73,16 @@ cleanup_appium() {
 
 trap cleanup_appium EXIT
 
+APPIUM_PORT=${APPIUM_PORT:-4723}
+export APPIUM_PORT
+
 echo "::group::Start Appium [$(date '+%H:%M:%S')]"
-APPIUM_PID_FILE=.appium.pid bash "$SCRIPT_DIR/start_appium.sh" 4723 30
+# Reuse an Appium server that is already listening (local runs); cleanup only stops our own.
+if curl -sf "http://127.0.0.1:$APPIUM_PORT/status" >/dev/null 2>&1; then
+  echo "== Reusing the Appium server on port $APPIUM_PORT"
+else
+  APPIUM_PID_FILE=.appium.pid bash "$SCRIPT_DIR/start_appium.sh" "$APPIUM_PORT" 30
+fi
 echo "::endgroup::"
 
 echo "::group::Run Appium Tests [$(date '+%H:%M:%S')]"

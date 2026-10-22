@@ -16,10 +16,14 @@ on:
         description: 'Version (RN e.g. 0.82.4 OR Expo SDK e.g. 56.0.0)'
         required: true
         type: string
+    # Optional fixture-only overrides; no secrets are needed by default. The fixture template commits
+    # the public MyStore demo client key, which the card payment spec needs: an overriding
+    # FIXTURE_ADYEN_CLIENT_KEY must belong to the same demo merchant, or the demo backend cannot
+    # decrypt the card data.
     secrets:
-      ADYEN_CLIENT_KEY:
+      FIXTURE_ADYEN_CLIENT_KEY:
         required: false
-      ADYEN_PUBLIC_KEY:
+      FIXTURE_ADYEN_PUBLIC_KEY:
         required: false
 
 env:
@@ -77,9 +81,13 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     env:
-      ADYEN_CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
-      ADYEN_PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
+      FIXTURE_ADYEN_CLIENT_KEY: ${{ secrets.FIXTURE_ADYEN_CLIENT_KEY }}
+      FIXTURE_ADYEN_PUBLIC_KEY: ${{ secrets.FIXTURE_ADYEN_PUBLIC_KEY }}
+      APPIUM_VERSION: '3.4.2'
       IOS_DEVICE_NAME: 'iPhone'
+      # Pinned on purpose: React Native templates without UIScene adoption crash on iOS 27.x.
+      IOS_RUNTIME: 'iOS 26'
+      IOS_RUNTIME_ID_PREFIX: com.apple.CoreSimulator.SimRuntime.iOS-26-
       RUBY_VERSION: '3.2'
 
     steps:
@@ -104,20 +112,36 @@ jobs:
 
       - name: Setup Appium
         run: |
-          npm i -g appium
+          npm i -g appium@${{ env.APPIUM_VERSION }}
           appium driver install xcuitest
 
       - name: Start Appium
         run: bash ./start_appium.sh 4723 90
 
       - name: Inject Secrets
-        if: ${{ env.ADYEN_CLIENT_KEY != '' && env.ADYEN_PUBLIC_KEY != '' }}
+        if: ${{ env.FIXTURE_ADYEN_CLIENT_KEY != '' || env.FIXTURE_ADYEN_PUBLIC_KEY != '' }}
         run: |
           bash ./inject_secrets.sh
 
-      - name: Run iOS Test
+      # resolve_ios_simulator.sh can pick a device outside the requested runtime when nothing
+      # matches, so the resolved UDID is checked against the pinned runtime before use.
+      - name: Resolve iOS 26.x simulator
+        id: simulator
         run: |
-          bash ./build-ios.sh "${{ inputs.platform }}" "${{ env.IOS_DEVICE_NAME }}"
+          UDID=$(bash ./resolve_ios_simulator.sh "$IOS_DEVICE_NAME" "$IOS_RUNTIME")
+          RUNTIME=$(xcrun simctl list devices -j | jq -r --arg udid "$UDID" \
+            '.devices | to_entries[] | select(any(.value[]; .udid == $udid)) | .key')
+          case "$RUNTIME" in
+            "$IOS_RUNTIME_ID_PREFIX"*) echo "== Using $UDID on $RUNTIME" ;;
+            *) echo "::error::Simulator $UDID is on '$RUNTIME', not $IOS_RUNTIME.x"; exit 1 ;;
+          esac
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Run iOS Test
+        env:
+          IOS_UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          bash ./build-ios.sh "${{ inputs.platform }}" "${{ env.IOS_DEVICE_NAME }}" "${{ env.IOS_RUNTIME }}"
 
       - name: Upload Xcodebuild Log (iOS)
         if: failure()
@@ -155,8 +179,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      ADYEN_CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
-      ADYEN_PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
+      FIXTURE_ADYEN_CLIENT_KEY: ${{ secrets.FIXTURE_ADYEN_CLIENT_KEY }}
+      FIXTURE_ADYEN_PUBLIC_KEY: ${{ secrets.FIXTURE_ADYEN_PUBLIC_KEY }}
       ANDROID_API_LEVEL: 35
       APPIUM_VERSION: '3.4.2'
       APPIUM_UIAUTOMATOR2_VERSION: '7.5.2'
@@ -183,7 +207,7 @@ jobs:
           appium driver install uiautomator2@${{ env.APPIUM_UIAUTOMATOR2_VERSION }}
 
       - name: Inject Secrets
-        if: ${{ env.ADYEN_CLIENT_KEY != '' && env.ADYEN_PUBLIC_KEY != '' }}
+        if: ${{ env.FIXTURE_ADYEN_CLIENT_KEY != '' || env.FIXTURE_ADYEN_PUBLIC_KEY != '' }}
         run: |
           bash ./inject_secrets.sh
 

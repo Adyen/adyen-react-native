@@ -1,113 +1,254 @@
 import {
-  SubmitResult,
-  AdyenCSE,
+  AdditionalDetailsResult,
   AdyenCheckout,
+  AdyenComponent,
+  AdyenCSE,
+  AdyenDropIn,
+  ResultCode,
+  SubmitResult,
   type AdyenError,
+  type Checkout,
   type Configuration,
+  type Controller,
+  type PaymentAction,
+  type PaymentDetailsData,
   type PaymentMethodData,
   type PaymentMethodsResponse,
-  useAdyenCheckout,
+  type PaymentResult,
 } from '@adyen/react-native';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button,
+  Platform,
   ScrollView,
   StatusBar,
+  Text,
   useColorScheme,
   View,
 } from 'react-native';
 import { ADYEN_CLIENT_KEY, ADYEN_PUBLIC_KEY } from './secrets';
 
-const configuration: Configuration = {
-  returnUrl: 'myapp://payment',
-  environment: 'test',
-  clientKey: ADYEN_CLIENT_KEY,
-  card: {
-    holderNameRequired: true,
-  },
+// MyStore demo backend: it adds the merchant account and API key, so no credentials are sent.
+const API_URL = 'https://www.mystoredemo.io/.netlify/functions';
+const RETURN_URL = 'myapp://payment';
+// 10 EUR qualifies for the low-value SCA exemption, so the test card authorises without 3DS.
+const PAYMENT_CONFIG = {
+  amount: { value: 1000, currency: 'EUR' },
+  countryCode: 'NL',
+  shopperLocale: 'en-US',
+  channel: Platform.OS === 'ios' ? 'iOS' : 'Android',
 };
 
-const paymentMethods: PaymentMethodsResponse = {
-  paymentMethods: [
-    {
-      brands: ['visa', 'mc', 'maestro'],
-      type: 'scheme',
-      name: 'Card',
-    },
-    {
-      type: 'klarna',
-      name: 'Klarna',
-    },
-  ],
+const configuration: Configuration = {
+  returnUrl: RETURN_URL,
+  environment: 'test',
+  clientKey: ADYEN_CLIENT_KEY,
+  amount: PAYMENT_CONFIG.amount,
+  countryCode: PAYMENT_CONFIG.countryCode,
+  locale: PAYMENT_CONFIG.shopperLocale,
 };
+
+interface PaymentResponse {
+  action?: PaymentAction;
+  resultCode?: string;
+}
+
+async function post<T>(endpoint: string, body: object): Promise<T> {
+  const response = await fetch(`${API_URL}/${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(`/${endpoint} failed with HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+const api = {
+  paymentMethods: () =>
+    post<PaymentMethodsResponse>('paymentMethods', PAYMENT_CONFIG),
+  // Unlike /sessions, the demo /payments endpoint does not generate a merchant reference.
+  payments: (data: PaymentMethodData) =>
+    post<PaymentResponse>('payments', {
+      ...PAYMENT_CONFIG,
+      reference: `rn-e2e-${Date.now()}`,
+      ...data,
+      returnUrl: data.returnUrl ?? RETURN_URL,
+    }),
+  paymentDetails: (data: PaymentDetailsData) =>
+    post<PaymentResponse>('payments/details', data),
+};
+
+type CheckoutState =
+  | { status: 'loading' }
+  | { status: 'ready'; checkout: Checkout }
+  | { status: 'error'; message: string };
 
 function App(): React.JSX.Element {
   const isDarkMode = useColorScheme() === 'dark';
-
-  const onError = useCallback(
-    (error: AdyenError) => {
-      console.debug(error);
-    },
-    [],
-  );
+  const [setupCount, setSetupCount] = useState(0);
+  const [state, setState] = useState<CheckoutState>({ status: 'loading' });
+  const [resultCode, setResultCode] = useState<string | null>(null);
 
   const onSubmit = useCallback(
     async (data: PaymentMethodData): Promise<SubmitResult> => {
       try {
-        console.log('In');
-        console.log('Out');
-        return SubmitResult.completed('Authorised');
+        const response = await api.payments(data);
+        if (response.action) {
+          return SubmitResult.action(response.action);
+        }
+        return SubmitResult.completed(response.resultCode ?? ResultCode.error);
       } catch (error) {
         console.error(error);
-        return SubmitResult.completed('Error');
+        return SubmitResult.completed(ResultCode.error);
       }
     },
-    [],
+    []
   );
 
+  const onAdditionalDetails = useCallback(
+    async (data: PaymentDetailsData): Promise<AdditionalDetailsResult> => {
+      try {
+        const response = await api.paymentDetails(data);
+        return AdditionalDetailsResult.completed(
+          response.resultCode ?? ResultCode.error
+        );
+      } catch (error) {
+        console.error(error);
+        return AdditionalDetailsResult.completed(ResultCode.error);
+      }
+    },
+    []
+  );
+
+  const onComplete = useCallback((result: PaymentResult) => {
+    setResultCode(result.resultCode ?? ResultCode.error);
+  }, []);
+
+  const onError = useCallback((error: AdyenError) => {
+    console.debug(error);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setState({ status: 'loading' });
+    (async () => {
+      try {
+        const paymentMethods = await api.paymentMethods();
+        const checkout = await AdyenCheckout.setupAdvanced(
+          paymentMethods,
+          configuration,
+          { onSubmit, onAdditionalDetails, onComplete, onError }
+        );
+        if (active) setState({ status: 'ready', checkout });
+      } catch (error) {
+        console.error(error);
+        if (active) setState({ status: 'error', message: errorMessage(error) });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [setupCount, onSubmit, onAdditionalDetails, onComplete, onError]);
+
+  const backToHome = useCallback(() => {
+    setResultCode(null);
+    // A completed checkout is not reused; setting up again replaces it.
+    setSetupCount((count) => count + 1);
+  }, []);
+
   return (
-    <View>
+    <View style={{ flex: 1 }}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <ScrollView contentInsetAdjustmentBehavior="automatic">
-        <View>
-          <AdyenCheckout
-            config={configuration}
-            paymentMethods={paymentMethods}
-            onSubmit={onSubmit}
-            onError={onError}
-          >
-            <MyCheckoutView />
-          </AdyenCheckout>
-        </View>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+      >
+        {resultCode !== null ? (
+          <ResultView resultCode={resultCode} onBackToHome={backToHome} />
+        ) : (
+          <MyCheckoutView key={setupCount} state={state} />
+        )}
       </ScrollView>
     </View>
   );
 }
 
-const MyCheckoutView = () => {
-  const { start } = useAdyenCheckout();
+const ResultView = ({
+  resultCode,
+  onBackToHome,
+}: {
+  resultCode: string;
+  onBackToHome: () => void;
+}) => (
+  <View style={{ padding: 16 }}>
+    <Text testID="result-code">{resultCode}</Text>
+    <Button testID="back-to-home" title="Back to Home" onPress={onBackToHome} />
+  </View>
+);
+
+const MyCheckoutView = ({ state }: { state: CheckoutState }) => {
+  const checkout = state.status === 'ready' ? state.checkout : null;
+  const [cardController, setCardController] = useState<Controller | null>(
+    null
+  );
+  const [message, setMessage] = useState<string | null>(null);
+
+  const createController = useCallback(
+    async (type: string): Promise<Controller | null> => {
+      const paymentMethod = checkout?.paymentMethods.regular.first(
+        (method) => method.type === type
+      );
+      if (!checkout || !paymentMethod) {
+        setMessage(`${type} is not available`);
+        return null;
+      }
+      try {
+        return await checkout.createController(paymentMethod);
+      } catch (error) {
+        setMessage(errorMessage(error));
+        return null;
+      }
+    },
+    [checkout]
+  );
+
+  const statusText =
+    state.status === 'error' ? `error: ${state.message}` : state.status;
 
   return (
     <View>
+      <Text testID="checkout-status">{statusText}</Text>
       <Button
         testID="dropin-button"
         title="Open DropIn"
-        onPress={async () => {
-          start('dropin');
+        disabled={!checkout}
+        onPress={() => {
+          if (checkout) {
+            AdyenDropIn.start(checkout).catch((error) =>
+              setMessage(errorMessage(error))
+            );
+          }
         }}
       />
       <Button
         testID="card-button"
         title="Open cards"
+        disabled={!checkout}
         onPress={async () => {
-          start('card');
+          if (!cardController) {
+            setCardController(await createController('scheme'));
+          }
         }}
       />
       <Button
         testID="klarna-button"
         title="Open Klarna"
+        disabled={!checkout}
         onPress={async () => {
-          start('klarna');
+          const controller = await createController('klarna');
+          controller?.submit().catch((error) => setMessage(errorMessage(error)));
         }}
       />
       <Button
@@ -121,8 +262,22 @@ const MyCheckoutView = () => {
           console.log(result);
         }}
       />
+      {message !== null ? <Text testID="checkout-message">{message}</Text> : null}
+      {cardController ? (
+        <View testID="card-component" collapsable={false}>
+          <AdyenComponent controller={cardController} />
+        </View>
+      ) : null}
     </View>
   );
 };
+
+function errorMessage(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const { code, message } = error as { code?: string; message?: string };
+    return code ?? message ?? JSON.stringify(error);
+  }
+  return String(error);
+}
 
 export default App;

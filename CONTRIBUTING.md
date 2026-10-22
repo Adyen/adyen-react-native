@@ -103,5 +103,5 @@ Use a commit subject in the form `<type>: <imperative description>`, where `type
 
 In your pull request, explain what changed and why, link the relevant ticket, and list the tests you ran or could not run. Review documentation and the public API report when applicable. Two end-to-end CI workflows exist:
 
-- The React Native and Expo fixture smoke jobs (`.github/workflows/e2e_test.yml`) run when the pull request has the `run-e2e-tests` label.
+- The React Native and Expo fixture jobs (`.github/workflows/e2e_test.yml`) run when the pull request has the `run-e2e-tests` label. They check the Drop-in button and make a card payment against the public MyStore demo backend, so they need no repository secrets. The optional `FIXTURE_ADYEN_CLIENT_KEY` and `FIXTURE_ADYEN_PUBLIC_KEY` secrets override the committed defaults.
 - The example app live end-to-end suite (`.github/workflows/e2e_example.yml`) runs when the pull request has the `run-example-e2e` label, or when you start it manually with `workflow_dispatch`. It needs the repository secrets `ADYEN_CLIENT_KEY`, `ADYEN_PUBLIC_KEY`, `DEMO_SERVER_API_KEY`, and `MERCHANT_ACCOUNT`. Failure artifacts are uploaded with secret values redacted.
