@@ -13,8 +13,9 @@ import {
 } from './src/api/NetlifyApiClient';
 import { netlifyClientKey } from './secrets.json';
 import { name as appName } from './app.json';
+import { NETLIFY_DEMO_CLIENT_KEY } from './netlifyDemoClientKey';
 
-ENVIRONMENT.clientKey = netlifyClientKey;
+ENVIRONMENT.clientKey = netlifyClientKey || NETLIFY_DEMO_CLIENT_KEY;
 
 const NETLIFY_CONFIGURATION = {
   ...DEFAULT_CONFIGURATION,
