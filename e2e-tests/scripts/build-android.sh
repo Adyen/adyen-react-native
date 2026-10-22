@@ -35,6 +35,19 @@ chmod +x ./gradlew
 cd ..
 echo "::endgroup::"
 
+echo "::group::Grant debug runtime permissions [$(date '+%H:%M:%S')]"
+# React Native >= 0.87 debug builds prompt for ACCESS_LOCAL_NETWORK (Android 17+) before reaching
+# Metro; the system dialog would cover the app under test. Grant it only where it is a runtime
+# permission of this app (declared by the app and known to the platform).
+package_dump=$(adb shell dumpsys package "$APP_PACKAGE")
+if grep -q 'android.permission.ACCESS_LOCAL_NETWORK: granted=' <<<"$package_dump"; then
+  adb shell pm grant "$APP_PACKAGE" android.permission.ACCESS_LOCAL_NETWORK
+  echo "Granted android.permission.ACCESS_LOCAL_NETWORK to $APP_PACKAGE"
+else
+  echo "$APP_PACKAGE has no ACCESS_LOCAL_NETWORK runtime permission; nothing to grant"
+fi
+echo "::endgroup::"
+
 echo "::group::Start Metro [$(date '+%H:%M:%S')]"
 bash ./start_metro.sh
 echo "::endgroup::"
