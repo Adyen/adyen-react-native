@@ -2,21 +2,34 @@ name: Example E2E Tests
 permissions:
   contents: read
 
-# Runs e2e-tests/run-example-appium.js against the example/ app on a live Adyen TEST account.
+# Runs e2e-tests/run-example-appium.js against the example/ app.
 #
-# Required repository secrets (GitHub: Settings > Secrets and variables > Actions >
-# Repository secrets). They are written into the gitignored example/secrets.json by
-# scripts/credentials.sh and are never printed:
+# Default backend (`netlify`): pull requests labelled `run-example-e2e` and manual runs without
+# inputs build the Release netlify flavor (ENTRY_FILE=index.netlify.js, embedded JS bundle, no
+# Metro) against the public MyStore demo backend and run the quick stress suite
+# (E2E_EXAMPLE_MODE=stress). It needs NO repository secrets: index.netlify.js falls back to the
+# committed public demo client key.
+#
+# Optional backend (`direct`, workflow_dispatch input only): builds Debug against Metro and runs
+# the full suite on the merchant TEST account. It needs these repository secrets (GitHub:
+# Settings > Secrets and variables > Actions > Repository secrets), written into the gitignored
+# example/secrets.json by scripts/credentials.sh and never printed:
 #   ADYEN_CLIENT_KEY     - TEST client key
 #   ADYEN_PUBLIC_KEY     - TEST client-side encryption public key
 #   DEMO_SERVER_API_KEY  - TEST Checkout API key used by the example's merchant-server calls
 #   MERCHANT_ACCOUNT     - TEST merchant account name
-#
-# Trigger manually (workflow_dispatch) or add the `run-example-e2e` label to a pull request.
-# Fork pull requests receive no secrets, so the secrets check fails there by design.
+# The preflight job fails fast when any of them is empty.
 
 on:
   workflow_dispatch:
+    inputs:
+      backend:
+        description: 'netlify: stress suite on the MyStore demo, no secrets. direct: full suite on the TEST account, needs the 4 repository secrets.'
+        type: choice
+        options:
+          - netlify
+          - direct
+        default: netlify
   pull_request:
     types: [opened, synchronize, reopened, labeled]
 
@@ -26,18 +39,53 @@ env:
   # Debug Android builds load the bundle from 10.0.2.2:8081, so Android must keep 8081.
   METRO_PORT: 8081
   # Apple Pay is not exercised, but checkout setup rejects an empty merchant identifier.
-  APPLE_MERCHANT_ID_PLACEHOLDER: merchant.com.adyen.poc.placeholder
+  APPLE_MERCHANT_ID: merchant.com.adyen.poc.placeholder
 
 jobs:
   # ====================================================
-  # JOB 1: Android (KVM emulator)
+  # JOB 1: Resolve backend and suite mode
   # ====================================================
-  android:
-    name: Android example e2e
+  preflight:
+    name: Resolve backend
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (contains(github.event.pull_request.labels.*.name, 'run-example-e2e') &&
        (github.event.action != 'labeled' || github.event.label.name == 'run-example-e2e'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.mode.outputs.backend }}
+      suite-mode: ${{ steps.mode.outputs.suite-mode }}
+    steps:
+      - name: Resolve backend
+        id: mode
+        env:
+          BACKEND_INPUT: ${{ inputs.backend }}
+        run: |
+          case "${BACKEND_INPUT:-netlify}" in
+            netlify) echo "backend=netlify" >> "$GITHUB_OUTPUT"; echo "suite-mode=stress" >> "$GITHUB_OUTPUT" ;;
+            direct) echo "backend=direct" >> "$GITHUB_OUTPUT"; echo "suite-mode=full" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Unknown backend '$BACKEND_INPUT' (expected netlify or direct)"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v7
+        if: steps.mode.outputs.backend == 'direct'
+
+      - name: Check direct-account secrets
+        if: steps.mode.outputs.backend == 'direct'
+        env:
+          CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
+          PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
+          DEMO_SERVER_API_KEY: ${{ secrets.DEMO_SERVER_API_KEY }}
+          MERCHANT_ACCOUNT: ${{ secrets.MERCHANT_ACCOUNT }}
+        run: bash e2e-tests/scripts/check_direct_secrets.sh
+
+  # ====================================================
+  # JOB 2: Android (KVM emulator)
+  # ====================================================
+  android:
+    name: Android example e2e (${{ needs.preflight.outputs.backend }})
+    needs: [preflight]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     concurrency:
@@ -50,6 +98,10 @@ jobs:
       APP_PACKAGE: com.adyenexample
       APP_ACTIVITY: .MainActivity
       E2E_ARTIFACT_DIR: ${{ github.workspace }}/e2e-artifacts
+      E2E_EXAMPLE_BACKEND: ${{ needs.preflight.outputs.backend }}
+      E2E_EXAMPLE_MODE: ${{ needs.preflight.outputs.suite-mode }}
+      # netlify: Release APK with the embedded bundle. direct: Debug APK that loads from Metro.
+      APK_PATH: example/android/app/build/outputs/apk/${{ needs.preflight.outputs.backend == 'direct' && 'debug/app-debug.apk' || 'release/app-release.apk' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -70,29 +122,46 @@ jobs:
           YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
         run: yarn install
 
-      - name: Write example secrets
+      - name: Write example secrets (netlify, no secrets)
+        if: env.E2E_EXAMPLE_BACKEND == 'netlify'
+        run: bash scripts/credentials.sh
+
+      - name: Write example secrets (direct)
+        if: env.E2E_EXAMPLE_BACKEND == 'direct'
         env:
           CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
           PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
           DEMO_SERVER_API_KEY: ${{ secrets.DEMO_SERVER_API_KEY }}
           MERCHANT_ACCOUNT: ${{ secrets.MERCHANT_ACCOUNT }}
         run: |
-          missing=0
-          for name in CLIENT_KEY PUBLIC_KEY DEMO_SERVER_API_KEY MERCHANT_ACCOUNT; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Secret for $name is empty - add the repository secrets listed at the top of e2e_example.yml"
-              missing=1
-            fi
-          done
-          [ "$missing" -eq 0 ]
+          bash e2e-tests/scripts/check_direct_secrets.sh
           bash scripts/credentials.sh
-          node -e "const f='example/secrets.json';const s=require('./'+f);if(!s.appleMerchantId){s.appleMerchantId=process.env.APPLE_MERCHANT_ID_PLACEHOLDER;require('fs').writeFileSync(f,JSON.stringify(s,null,2));}"
 
-      - name: Build example APK
+      # The React Native Gradle plugin reads ENTRY_FILE with System.getenv, so a reused daemon
+      # started without it would bundle index.js; --no-daemon guarantees a JVM with this env.
+      - name: Build example APK (netlify Release)
+        if: env.E2E_EXAMPLE_BACKEND == 'netlify'
+        working-directory: example/android
+        env:
+          ENTRY_FILE: index.netlify.js
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Build example APK (direct Debug)
+        if: env.E2E_EXAMPLE_BACKEND == 'direct'
         working-directory: example/android
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug
+
+      # Both flavors contain the mystoredemo and checkout-test URLs; only index.netlify.js
+      # imports netlifySessionsApiClient.
+      - name: Check netlify bundle
+        if: env.E2E_EXAMPLE_BACKEND == 'netlify'
+        run: |
+          unzip -p "$APK_PATH" assets/index.android.bundle | grep -q netlifySessionsApiClient \
+            || { echo "::error::$APK_PATH does not embed the index.netlify.js bundle"; exit 1; }
 
       - name: Setup Appium
         run: |
@@ -100,6 +169,7 @@ jobs:
           appium driver install uiautomator2@${{ env.APPIUM_UIAUTOMATOR2_VERSION }}
 
       - name: Start Metro
+        if: env.E2E_EXAMPLE_BACKEND == 'direct'
         working-directory: example
         run: bash ../e2e-tests/scripts/start_metro.sh "$METRO_PORT"
 
@@ -116,8 +186,8 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # Each line runs in its own shell.
           script: |
-            adb install -r example/android/app/build/outputs/apk/debug/app-debug.apk
-            adb reverse tcp:$METRO_PORT tcp:$METRO_PORT
+            adb install -r "$APK_PATH"
+            [ "$E2E_EXAMPLE_BACKEND" != direct ] || adb reverse tcp:$METRO_PORT tcp:$METRO_PORT
             find "$HOME/.appium" -name settings_apk-debug.apk | head -n 1 | xargs -r -I{} adb install -r -t -g {}
             adb shell am start -n $APP_PACKAGE/$APP_ACTIVITY
             node e2e-tests/run-example-appium.js
@@ -126,7 +196,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e_example_android
+          name: e2e_example_android_${{ needs.preflight.outputs.backend }}
           path: |
             e2e-artifacts/
             example/metro.log
@@ -134,22 +204,19 @@ jobs:
           retention-days: 7
 
   # ====================================================
-  # JOB 2: iOS xcframeworks (cached; same producer as pr_check.yml)
+  # JOB 3: iOS xcframeworks (cached; same producer as pr_check.yml)
   # ====================================================
   ios-frameworks:
     name: Build iOS xcframeworks
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (contains(github.event.pull_request.labels.*.name, 'run-example-e2e') &&
-       (github.event.action != 'labeled' || github.event.label.name == 'run-example-e2e'))
+    needs: [preflight]
     uses: ./.github/workflows/build_ios_frameworks.yml
 
   # ====================================================
-  # JOB 3: iOS (pinned iOS 26.x simulator)
+  # JOB 4: iOS (pinned iOS 26.x simulator)
   # ====================================================
   ios:
-    name: iOS example e2e
-    needs: [ios-frameworks]
+    name: iOS example e2e (${{ needs.preflight.outputs.backend }})
+    needs: [preflight, ios-frameworks]
     runs-on: macos-26
     timeout-minutes: 90
     concurrency:
@@ -161,8 +228,13 @@ jobs:
       IOS_RUNTIME_ID_PREFIX: com.apple.CoreSimulator.SimRuntime.iOS-26-
       IOS_DEVICE_PATTERN: iPhone
       PLATFORM_NAME: ios
-      IOS_BUNDLE_ID: org.reactjs.native.example.AdyenExample
       E2E_ARTIFACT_DIR: ${{ github.workspace }}/e2e-artifacts
+      E2E_EXAMPLE_BACKEND: ${{ needs.preflight.outputs.backend }}
+      E2E_EXAMPLE_MODE: ${{ needs.preflight.outputs.suite-mode }}
+      # netlify: Release with the embedded bundle. direct: Debug that loads from Metro.
+      IOS_CONFIGURATION: ${{ needs.preflight.outputs.backend == 'direct' && 'Debug' || 'Release' }}
+      # The bundle ID differs per configuration.
+      IOS_BUNDLE_ID: ${{ needs.preflight.outputs.backend == 'direct' && 'org.reactjs.native.example.AdyenExample' || 'com.adyen.example.AdyenExample' }}
       RCT_NO_LAUNCH_PACKAGER: 'true'
       buildFolder: ${{ github.workspace }}/example/ios/DerivedData
       buildLogPath: ${{ github.workspace }}/xcodebuild.log
@@ -216,23 +288,20 @@ jobs:
             pod install
           fi
 
-      - name: Write example secrets
+      - name: Write example secrets (netlify, no secrets)
+        if: env.E2E_EXAMPLE_BACKEND == 'netlify'
+        run: bash scripts/credentials.sh
+
+      - name: Write example secrets (direct)
+        if: env.E2E_EXAMPLE_BACKEND == 'direct'
         env:
           CLIENT_KEY: ${{ secrets.ADYEN_CLIENT_KEY }}
           PUBLIC_KEY: ${{ secrets.ADYEN_PUBLIC_KEY }}
           DEMO_SERVER_API_KEY: ${{ secrets.DEMO_SERVER_API_KEY }}
           MERCHANT_ACCOUNT: ${{ secrets.MERCHANT_ACCOUNT }}
         run: |
-          missing=0
-          for name in CLIENT_KEY PUBLIC_KEY DEMO_SERVER_API_KEY MERCHANT_ACCOUNT; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Secret for $name is empty - add the repository secrets listed at the top of e2e_example.yml"
-              missing=1
-            fi
-          done
-          [ "$missing" -eq 0 ]
+          bash e2e-tests/scripts/check_direct_secrets.sh
           bash scripts/credentials.sh
-          node -e "const f='example/secrets.json';const s=require('./'+f);if(!s.appleMerchantId){s.appleMerchantId=process.env.APPLE_MERCHANT_ID_PLACEHOLDER;require('fs').writeFileSync(f,JSON.stringify(s,null,2));}"
 
       # resolve_ios_simulator.sh can pick a device outside the requested runtime when nothing
       # matches, so the resolved UDID is checked against the pinned runtime before use.
@@ -253,28 +322,42 @@ jobs:
           xcrun simctl boot "${{ steps.simulator.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.simulator.outputs.udid }}" -b
 
+      # The Release bundle step reads ENTRY_FILE from the xcodebuild environment; Debug ignores it.
       - name: Build example app
         run: |
           set -o pipefail
+          EXTRA_ARGS=()
+          if [ "$E2E_EXAMPLE_BACKEND" = netlify ]; then
+            export ENTRY_FILE=index.netlify.js
+            EXTRA_ARGS=(CODE_SIGNING_ALLOWED=NO ENABLE_USER_SCRIPT_SANDBOXING=NO)
+          fi
           xcodebuild build \
             -workspace example/ios/AdyenExample.xcworkspace \
             -scheme AdyenExample \
-            -configuration Debug \
+            -configuration "$IOS_CONFIGURATION" \
             -sdk iphonesimulator \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
-            -derivedDataPath "$buildFolder" 2>&1 \
+            -derivedDataPath "$buildFolder" \
+            "${EXTRA_ARGS[@]}" 2>&1 \
             | tee "$buildLogPath" \
             | xcbeautify --renderer github-actions
 
       - name: Install example app
         run: |
-          APP_PATH=$(find "$buildFolder/Build/Products/Debug-iphonesimulator" \
-            example/ios/Build/Products/Debug-iphonesimulator \
+          APP_PATH=$(find "$buildFolder/Build/Products/$IOS_CONFIGURATION-iphonesimulator" \
+            "example/ios/Build/Products/$IOS_CONFIGURATION-iphonesimulator" \
             -maxdepth 1 -name AdyenExample.app 2>/dev/null | head -n 1)
           [ -n "$APP_PATH" ] || { echo "::error::AdyenExample.app not found" >&2; exit 1; }
+          if [ "$E2E_EXAMPLE_BACKEND" = netlify ]; then
+            # Both flavors contain the mystoredemo and checkout-test URLs; only
+            # index.netlify.js imports netlifySessionsApiClient.
+            grep -q netlifySessionsApiClient "$APP_PATH/main.jsbundle" \
+              || { echo "::error::$APP_PATH does not embed the index.netlify.js bundle"; exit 1; }
+          fi
           xcrun simctl install "${{ steps.simulator.outputs.udid }}" "$APP_PATH"
 
       - name: Start Metro
+        if: env.E2E_EXAMPLE_BACKEND == 'direct'
         working-directory: example
         run: bash ../e2e-tests/scripts/start_metro.sh "$METRO_PORT"
 
@@ -298,7 +381,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e_example_ios
+          name: e2e_example_ios_${{ needs.preflight.outputs.backend }}
           path: |
             e2e-artifacts/
             example/metro.log
