@@ -39,6 +39,12 @@ const PAYMENT_CONFIG = {
   channel: Platform.OS === 'ios' ? 'iOS' : 'Android',
 };
 
+// Android 15+ draws apps edge-to-edge, so content would otherwise sit under the status bar.
+const ROOT_STYLE = {
+  flex: 1,
+  paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0,
+};
+
 const configuration: Configuration = {
   returnUrl: RETURN_URL,
   environment: 'test',
@@ -159,7 +165,7 @@ function App(): React.JSX.Element {
   }, []);
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={ROOT_STYLE}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
