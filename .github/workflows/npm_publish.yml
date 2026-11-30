@@ -35,5 +35,25 @@ jobs:
         run: npm version "$VERSION" --no-git-tag-version
       - name: Install dependencies
         run: yarn install --frozen-lockfile
+      - name: Resolve npm dist-tag
+        id: dist-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          LATEST_TAG=$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name')
+          CORE_VERSION="${VERSION%%[-+]*}"
+          if [ "$VERSION" = "$LATEST_TAG" ]; then
+            TAG="latest"
+          elif [ "$IS_PRERELEASE" = "true" ] || [[ "$VERSION" == *-* ]]; then
+            TAG="next"
+          else
+            TAG="release-${CORE_VERSION%.*}"
+          fi
+          echo "Publishing $VERSION with dist-tag: $TAG (GitHub latest: $LATEST_TAG)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Publish to npm
-        run: npm publish --access public
+        run: npm publish --access public --tag "$NPM_TAG"
+        env:
+          NPM_TAG: ${{ steps.dist-tag.outputs.tag }}
