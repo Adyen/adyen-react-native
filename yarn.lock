@@ -5255,9 +5255,9 @@ __metadata:
   linkType: hard
 
 "electron-to-chromium@npm:^1.5.486":
-  version: 1.5.496
-  resolution: "electron-to-chromium@npm:1.5.496"
-  checksum: 10c0/e277ee2c7d7361456aa89af7c4adc1202ab2e37590b97a3778b11d74af63c63eac4e3b42d49f655a8dc890f083e4085b86c84ad4627290414bf652f5a1b293d8
+  version: 1.5.497
+  resolution: "electron-to-chromium@npm:1.5.497"
+  checksum: 10c0/ba2b2a0699d01eba937f5b2f5597fdc02508e8fc6fe6e6fdaf630f2a47ff725c15ff17aacd42710949aaf5f228a588a16d4ae72ef26248762daf55a39a969e24
   languageName: node
   linkType: hard
 
@@ -9180,9 +9180,9 @@ __metadata:
   linkType: hard
 
 "node-releases@npm:^2.0.64":
-  version: 2.0.66
-  resolution: "node-releases@npm:2.0.66"
-  checksum: 10c0/0f284e14693881992dafea4ee4ed06c6b2b6977378a1c1250d3cd03a0a3616460c215b991f089e9fddb00e28884e453578b0ea410d511a040406f1a3829a49fd
+  version: 2.0.67
+  resolution: "node-releases@npm:2.0.67"
+  checksum: 10c0/7cb74ff547d767377e6628fe1695a232f616ed09544117d899483a027ead3c667b82056d16055f7c69aa7a2d46524aee7c00248c5675c4f4856563333f55d787
   languageName: node
   linkType: hard
 
