@@ -5,11 +5,11 @@ export class InMemoryConfigProvider implements ConfigProvider {
   private current: AppConfiguration;
 
   constructor(readonly initialConfiguration: AppConfiguration) {
-    this.current = initialConfiguration;
+    this.current = { ...initialConfiguration };
   }
 
   async loadConfiguration(): Promise<AppConfiguration> {
-    return this.current;
+    return { ...this.current };
   }
 
   async saveConfiguration(configuration: AppConfiguration): Promise<void> {
