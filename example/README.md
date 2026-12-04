@@ -54,9 +54,13 @@ yarn app android
 
 ```bash
 # using Yarn
-yarn app pod
+yarn app spm
 yarn app ios
 ```
+
+The iOS project uses Swift Package Manager (no CocoaPods). On a fresh install, run `yarn app spm` to generate the SPM project, and run it again after dependency changes to keep it in sync.
+
+`yarn app ios` builds, installs, and launches the app with `react-native run-ios`.
 
 If everything is set up _correctly_, you should see the app running in your _Android Emulator_ or _iOS Simulator_ shortly provided you have set up your emulator/simulator correctly.
 
