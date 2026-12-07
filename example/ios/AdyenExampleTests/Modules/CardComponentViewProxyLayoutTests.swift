@@ -80,7 +80,14 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         XCTAssertNotEqual(style.mainButtonItem.button.backgroundColor, .systemTeal)
     }
 
-    func test_cardView_enforcesConfiguredLocale() {
+    func test_cardView_enforcesConfiguredLocale() throws {
+        // GIVEN the expected French card number title from Adyen's localization bundle
+        let frenchBundlePath = try XCTUnwrap(Bundle.coreInternalResources.path(forResource: "fr-FR", ofType: "lproj"))
+        let frenchBundle = try XCTUnwrap(Bundle(path: frenchBundlePath))
+        let key = "adyen.card.numberItem.title"
+        let expectedCardNumberTitle = frenchBundle.localizedString(forKey: key, value: nil, table: nil)
+        XCTAssertNotEqual(expectedCardNumberTitle, key)
+
         // WHEN a card view mounts with an explicit locale
         let cardView = mountCardView(
             in: makePage(),
@@ -94,8 +101,8 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
             LocalizationParameters(enforcedLocale: "fr-FR")
         )
         XCTAssertTrue(
-            cardView.allLabelTexts.contains("Numéro de la carte"),
-            "Expected French card number label, got: \(cardView.allLabelTexts)"
+            cardView.allLabelTexts.contains(expectedCardNumberTitle),
+            "Expected French card number label '\(expectedCardNumberTitle)', got: \(cardView.allLabelTexts)"
         )
     }
 
