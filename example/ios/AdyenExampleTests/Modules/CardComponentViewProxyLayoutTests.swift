@@ -18,6 +18,7 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         CardComponentViewProxy.appearanceProvider = AdyenAppearanceLoader.findStyle
         window?.isHidden = true
         window = nil
+        BaseModule.session = nil
         EmbeddedComponentBusModule.shared = nil
         super.tearDown()
     }
@@ -79,6 +80,38 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         XCTAssertNotEqual(style.mainButtonItem.button.backgroundColor, .systemTeal)
     }
 
+    func test_cardView_enforcesConfiguredLocale() {
+        // WHEN a card view mounts with an explicit locale
+        let cardView = mountCardView(
+            in: makePage(),
+            atY: 100,
+            configuration: #"{"clientKey": "test_clientkey", "locale": "fr-FR"}"#
+        )
+
+        // THEN its card component enforces that locale and renders French form labels
+        XCTAssertEqual(
+            cardView.proxy.cardComponent?.configuration.localizationParameters,
+            LocalizationParameters(enforcedLocale: "fr-FR")
+        )
+        XCTAssertTrue(
+            cardView.allLabelTexts.contains("Numéro de la carte"),
+            "Expected French card number label, got: \(cardView.allLabelTexts)"
+        )
+    }
+
+    func test_cardView_doesNotEnforceLocale_whenNoneConfigured() throws {
+        // WHEN a card view mounts without a locale in configuration
+        let cardView = mountCardView(
+            in: makePage(),
+            atY: 100,
+            configuration: #"{"clientKey": "test_clientkey"}"#
+        )
+
+        // THEN its card component does not set enforced localization parameters
+        let cardComponent = try XCTUnwrap(cardView.proxy.cardComponent)
+        XCTAssertNil(cardComponent.configuration.localizationParameters)
+    }
+
     // MARK: - Helpers
 
     private func makePage() -> UIViewController {
@@ -95,14 +128,16 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
     }
 
     /// Mounts a card view the way React Native does: its props arrive first, then it is added to the page 0 pt tall.
-    private func mountCardView(in page: UIViewController, atY y: CGFloat) -> CardViewHost {
+    private func mountCardView(
+        in page: UIViewController,
+        atY y: CGFloat,
+        configuration: String = #"{"clientKey": "test_clientkey", "card": {"holderNameRequired": true, "showStorePaymentField": true}}"#
+    ) -> CardViewHost {
         EmbeddedComponentBusModule.shared = EmbeddedComponentBusModule()
         let host = CardViewHost(frame: CGRect(x: 16, y: y, width: page.view.bounds.width - 32, height: 0))
         host.proxy.viewId = "card-view"
         host.proxy.setPaymentMethod(#"{"type": "scheme", "name": "Cards", "brands": ["mc", "visa"]}"#)
-        host.proxy.setConfiguration(
-            #"{"clientKey": "test_clientkey", "card": {"holderNameRequired": true, "showStorePaymentField": true}}"#
-        )
+        host.proxy.setConfiguration(configuration)
         page.view.addSubview(host)
         page.view.layoutIfNeeded()
         return host
@@ -134,5 +169,20 @@ private final class CardViewHost: UIView, CardComponentViewProxyDelegate {
     /// The scroll view that Adyen's form is laid out in.
     var formScrollView: UIScrollView? {
         findSubview()
+    }
+
+    var allLabelTexts: [String] {
+        collectLabelTexts(in: self)
+    }
+
+    private func collectLabelTexts(in view: UIView) -> [String] {
+        var texts: [String] = []
+        if let label = view as? UILabel, let text = label.text {
+            texts.append(text)
+        }
+        for subview in view.subviews {
+            texts.append(contentsOf: collectLabelTexts(in: subview))
+        }
+        return texts
     }
 }
