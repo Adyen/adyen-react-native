@@ -146,6 +146,10 @@ public final class CardComponentViewProxy: UIStackView {
             delegate: proxy
         ).configuration
         cardConfig.style = Self.appearanceProvider()?.formComponent ?? FormComponentStyle()
+        let locale = BaseModule.session?.sessionContext.shopperLocale ?? parser.shopperLocale
+        if let locale {
+            cardConfig.localizationParameters = LocalizationParameters(enforcedLocale: locale)
+        }
 
         let component = CardComponent(
             paymentMethod: paymentMethod,
@@ -154,7 +158,7 @@ public final class CardComponentViewProxy: UIStackView {
         )
         component.cardComponentDelegate = proxy
         component.delegate = BaseModule.session ?? proxy
-        EmbeddedComponentBusModule.shared?.createActionHandlerIfNeeded(context: context, locale: parser.shopperLocale)
+        EmbeddedComponentBusModule.shared?.createActionHandlerIfNeeded(context: context, locale: locale)
         return component
     }
 
