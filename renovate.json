@@ -23,17 +23,30 @@
     },
     {
       "description": "Hard Whitelist Step 1: Disable all native updates",
-      "matchDatasources": ["maven", "cocoapods"],
+      "matchDatasources": ["maven"],
       "enabled": false
     },
     {
-      "description": "Hard Whitelist Step 2: Enable ONLY Adyen Native Updates",
-      "matchDatasources": ["maven", "cocoapods"],
-      "matchSourceUrls": [
-        "https://github.com/Adyen/adyen-android",
-        "https://github.com/Adyen/adyen-ios"
-      ],
+      "description": "Hard Whitelist Step 2: Enable ONLY Adyen Android Updates",
+      "matchDatasources": ["maven"],
+      "matchSourceUrls": ["https://github.com/Adyen/adyen-android"],
       "enabled": true
+    },
+    {
+      "description": "Disable non-Adyen Swift package updates",
+      "matchManagers": ["swift"],
+      "enabled": false
+    },
+    {
+      "description": "Enable Adyen Swift package updates",
+      "matchManagers": ["swift"],
+      "matchPackageNames": ["Adyen/adyen-ios", "https://github.com/Adyen/adyen-ios"],
+      "enabled": true
+    },
+    {
+      "description": "Group GitHub Actions updates",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
     },
     {
       "description": "Adyen iOS is pinned in both ios/Package.swift and the podspec's spm_dependency; bump them together",

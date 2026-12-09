@@ -48,7 +48,7 @@ jobs:
           example_native=(
             '^src/specs/'
             '^example/react-native\.config\.js$' # declares platforms ios/android for codegen
-            '^example/package\.json$'            # example dependencies feed both app builds
+            '^example/package\.json$'            # example deps + spm scripts feed both app builds
           )
           js=(
             '^src/'
