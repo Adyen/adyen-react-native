@@ -8,3 +8,4 @@ export { default as Home } from './Home/HomeView';
 export { default as PartialPaymentCheckout } from './Checkout/PartialPaymentCheckout';
 export { default as StoredCardsCheckout } from './Checkout/StoredCardsCheckout';
 export { default as CardForm } from './CardForm';
+export { default as CardFormCustomButton } from './CardFormCustomButton';

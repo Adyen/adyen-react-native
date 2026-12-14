@@ -39,8 +39,17 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
 
     // MARK: - Registration
 
-    func register(viewId: String) -> EmbeddedComponentDelegateProxy {
-        let proxy = EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
+    func register(
+        viewId: String,
+        submitHandler: (() -> Void)? = nil,
+        stopLoadingHandler: (() -> Void)? = nil
+    ) -> EmbeddedComponentDelegateProxy {
+        let proxy = EmbeddedComponentDelegateProxy(
+            viewId: viewId,
+            bus: self,
+            onSubmit: submitHandler,
+            onStopLoading: stopLoadingHandler
+        )
         delegates[viewId] = proxy
         return proxy
     }
@@ -99,6 +108,13 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     // MARK: - ViewId-routed commands (called from JS)
 
     @objc
+    func submit(_ viewId: String) {
+        ensureMainThread { [weak self] in
+            self?.performSubmit(viewId)
+        }
+    }
+
+    @objc
     func handle(_ viewId: String, action actionDict: NSDictionary?) {
         ensureMainThread { [weak self] in
             self?.performHandle(viewId, action: actionDict)
@@ -144,6 +160,14 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
         }
     }
 
+    private func performSubmit(_ viewId: String) {
+        guard let submitHandler = delegates[viewId]?.onSubmit else {
+            sendError(error: ModuleException.componentNotRegistered(viewId))
+            return
+        }
+        submitHandler()
+    }
+
     private func performHandle(_ viewId: String, action actionDict: NSDictionary?) {
         guard let actionDict else { return }
         guard let handler = actionHandler, let proxy = delegates[viewId] else {
@@ -184,9 +208,19 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func performHide(_ viewId: String, success: NSNumber) {
-        unregister(viewId: viewId)
-        if delegates.isEmpty {
-            dismiss(success.boolValue)
+        if success.boolValue {
+            unregister(viewId: viewId)
+            if delegates.isEmpty {
+                dismiss(true)
+            }
+        } else {
+            delegates[viewId]?.onStopLoading?()
+            actionHandler?.cancelIfNeeded()
+            let root = BaseModule.presenterStack.first
+            BaseModule.presenterStack.removeAll()
+            if root?.presentedViewController != nil {
+                root?.dismiss(animated: true)
+            }
         }
     }
 

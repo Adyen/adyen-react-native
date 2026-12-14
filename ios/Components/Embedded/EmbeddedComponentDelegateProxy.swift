@@ -18,10 +18,19 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
 
     let viewId: String
     weak var bus: EmbeddedComponentBusModule?
+    var onSubmit: (() -> Void)?
+    var onStopLoading: (() -> Void)?
 
-    init(viewId: String, bus: EmbeddedComponentBusModule) {
+    init(
+        viewId: String,
+        bus: EmbeddedComponentBusModule,
+        onSubmit: (() -> Void)? = nil,
+        onStopLoading: (() -> Void)? = nil
+    ) {
         self.viewId = viewId
         self.bus = bus
+        self.onSubmit = onSubmit
+        self.onStopLoading = onStopLoading
         super.init()
     }
 

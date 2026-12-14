@@ -55,6 +55,32 @@
 | `installmentOptions`                        | Configuration for installment options. Each key is a card brand (e.g., `"visa"`, `"mc"`, `"amex"`) or `"card"` for defaults that apply to all brands. Each entry has `values` (array of allowed installment counts) and optional `plans` (`"regular"` and/or `"revolving"`). | No       |
 | `showInstallmentAmount`                     | Indicates whether to show the installment amount in the payment form. Defaults to **false**.                                                              | No       |
 
+#### External CardView submission
+
+Pass `showSubmitButton={false}` to `<CardView />` and use a `CardViewHandle` ref when your checkout owns the primary submit button:
+
+```tsx
+import { useRef } from 'react';
+import { Button } from 'react-native';
+import { CardView, type CardViewHandle } from '@adyen/react-native';
+
+function CheckoutCard() {
+  const cardViewRef = useRef<CardViewHandle>(null);
+
+  return (
+    <>
+      <CardView ref={cardViewRef} showSubmitButton={false} />
+      <Button
+        title="Pay"
+        onPress={() => cardViewRef.current?.submit()}
+      />
+    </>
+  );
+}
+```
+
+Calling `submit()` validates the card form and, when valid, invokes the existing `onSubmit` callback with the payment data and component proxy. Call `component.hide(false)` after a recoverable submission failure to restore card interaction and allow another attempt.
+
 ### 3D Secure 2
 
 | Parameter         | Description                                                                                                                                                                                                                                      | Required |

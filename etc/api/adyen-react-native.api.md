@@ -365,11 +365,17 @@ export interface CardsConfiguration {
 }
 
 // @public
-export const CardView: React_2.FC<CardViewProps>;
+export const CardView: React_2.ForwardRefExoticComponent<CardViewProps & React_2.RefAttributes<CardViewHandle>>;
+
+// @public
+export interface CardViewHandle {
+    submit(): void;
+}
 
 // @public (undocumented)
 export interface CardViewProps {
     paymentMethod?: PaymentMethod;
+    showSubmitButton?: boolean;
 }
 
 // @public

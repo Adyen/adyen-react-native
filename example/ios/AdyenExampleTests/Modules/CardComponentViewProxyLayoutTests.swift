@@ -119,6 +119,26 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         XCTAssertNil(cardComponent.configuration.localizationParameters)
     }
 
+    func test_cardView_hidesSubmitButton_whenShowSubmitButtonIsFalse() {
+        // GIVEN a card view with the default submit button vs one with showSubmitButton = false
+        let defaultCardView = mountCardView(
+            in: makePage(),
+            atY: 100,
+            configuration: #"{"clientKey": "test_clientkey"}"#
+        )
+        let defaultHeight = defaultCardView.reportedHeight
+
+        let hiddenButtonCardView = mountCardView(
+            in: makePage(),
+            atY: 100,
+            configuration: #"{"clientKey": "test_clientkey", "card": {"showSubmitButton": false}}"#
+        )
+
+        // THEN the card component without a submit button is shorter than the default form
+        XCTAssertGreaterThan(hiddenButtonCardView.reportedHeight, 0)
+        XCTAssertLessThan(hiddenButtonCardView.reportedHeight, defaultHeight)
+    }
+
     // MARK: - Helpers
 
     private func makePage() -> UIViewController {

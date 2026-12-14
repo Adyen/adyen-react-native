@@ -123,10 +123,13 @@ public final class CardComponentViewProxy: UIStackView {
                 proxy: proxy
             )
             self.cardComponent = component
+            proxy.onSubmit = { [weak component] in component?.submit() }
+            proxy.onStopLoading = { [weak component] in component?.stopLoading() }
             loadComponentView(component)
             attachChildViewControllerIfNeeded()
         } catch {
             self.hasComponent = false
+            componentBus.unregister(viewId: viewId)
             componentBus.sendError(error: error)
             return
         }
@@ -190,33 +193,36 @@ public final class CardComponentViewProxy: UIStackView {
     }
 
     private func disableNativeScrollingAndBouncing(in cardView: UIView) {
-        guard let formView: UIScrollView = cardView.findSubview() else { return }
-        formView.bounces = false
-        formView.isScrollEnabled = false
-        formView.alwaysBounceVertical = false
-        formView.contentInsetAdjustmentBehavior = .never
-        ignoreSafeArea(scrollView: formView, in: cardView)
+        if let formView: UIScrollView = cardView.findSubview() {
+            formView.bounces = false
+            formView.isScrollEnabled = false
+            formView.alwaysBounceVertical = false
+            formView.contentInsetAdjustmentBehavior = .never
+            ignoreSafeArea(pinnedView: formView, in: cardView)
+        } else if let stackView: UIStackView = cardView.findSubview(), let formView = stackView.superview {
+            ignoreSafeArea(pinnedView: formView, in: cardView)
+        }
     }
 
-    /// The form is laid out for a full screen: its scroll view is pinned inside the safe area, and the layout
-    /// margins of its views grow with the safe area. Embedded in a page, the card can sit in the bottom safe area
-    /// (the home indicator area). The scroll view was then shorter than the form, which cut off the bottom of the
-    /// form, and when the card mounted at or below the bottom edge of the screen, margins that followed the safe
-    /// area kept its layout from settling, which hung the main thread. The page around the card handles the safe
-    /// area, so the embedded form ignores it.
-    private func ignoreSafeArea(scrollView: UIScrollView, in cardView: UIView) {
-        if let container = scrollView.superview {
+    /// The form is laid out for a full screen: its scroll view (or form view when the submit button is hidden) is pinned
+    /// inside the safe area, and the layout margins of its views grow with the safe area. Embedded in a page, the card
+    /// can sit in the bottom safe area (the home indicator area). The scroll view was then shorter than the form, which
+    /// cut off the bottom of the form, and when the card mounted at or below the bottom edge of the screen, margins that
+    /// followed the safe area kept its layout from settling, which hung the main thread. The page around the card handles
+    /// the safe area, so the embedded form ignores it.
+    private func ignoreSafeArea(pinnedView: UIView, in cardView: UIView) {
+        if let container = pinnedView.superview {
             let guide = container.safeAreaLayoutGuide
             let pinnedToSafeArea = container.constraints.filter {
-                ($0.firstItem === scrollView && $0.secondItem === guide) || ($0.firstItem === guide && $0.secondItem === scrollView)
+                ($0.firstItem === pinnedView && $0.secondItem === guide) || ($0.firstItem === guide && $0.secondItem === pinnedView)
             }
             NSLayoutConstraint.deactivate(pinnedToSafeArea)
             NSLayoutConstraint.activate(pinnedToSafeArea.map { constraint in
                 let pinned = NSLayoutConstraint(
-                    item: constraint.firstItem === guide ? container : scrollView,
+                    item: constraint.firstItem === guide ? container : pinnedView,
                     attribute: constraint.firstAttribute,
                     relatedBy: constraint.relation,
-                    toItem: constraint.secondItem === guide ? container : scrollView,
+                    toItem: constraint.secondItem === guide ? container : pinnedView,
                     attribute: constraint.secondAttribute,
                     multiplier: constraint.multiplier,
                     constant: constraint.constant
@@ -232,7 +238,18 @@ public final class CardComponentViewProxy: UIStackView {
 
     private var preferredContentSize: CGSize {
         guard let vc = cardComponent?.viewController else { return .zero }
-        return vc.preferredContentSize
+        let size = vc.preferredContentSize
+        if size.height > 0 {
+            return size
+        }
+        guard let stackView: UIStackView = vc.view.findSubview() else { return .zero }
+        let width = bounds.width > 0 ? bounds.width : UIScreen.main.bounds.width
+        let targetSize = CGSize(width: width, height: UIView.layoutFittingCompressedSize.height)
+        return stackView.systemLayoutSizeFitting(
+            targetSize,
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
     }
 
     private func reportContentHeight() {

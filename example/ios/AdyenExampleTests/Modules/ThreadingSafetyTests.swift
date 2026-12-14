@@ -272,6 +272,69 @@ final class ThreadingSafetyTests: XCTestCase {
         XCTAssertNil(BaseModule.currentPresenter)
     }
 
+    func test_embeddedComponentBusSubmit_fromBackgroundThread_callsHandlerOnMainThread() {
+        // GIVEN an EmbeddedComponentBusModule with a registered submit handler
+        let expectation = expectation(description: "Submit handler should be called")
+        let sut = EmbeddedComponentBusModule()
+        _ = sut.register(
+            viewId: "card-view",
+            submitHandler: {
+                XCTAssertTrue(Thread.isMainThread)
+                expectation.fulfill()
+            }
+        )
+
+        // WHEN submit() is called from a background thread
+        DispatchQueue.global().async {
+            sut.submit("card-view")
+        }
+
+        // THEN the handler is invoked on the main thread
+        wait(for: [expectation], timeout: 1.0)
+    }
+
+    func test_embeddedComponentBusSubmit_withoutRegisteredComponent_emitsError() {
+        // GIVEN an EmbeddedComponentBusModule without a registered component
+        let expectation = expectation(description: "Error should be emitted")
+        let sut = EmbeddedComponentBusModule()
+        let emitter = MockEmitter()
+        sut.emitterOverride = emitter
+
+        // WHEN submit() is called from a background thread
+        DispatchQueue.global().async {
+            sut.submit("card-view")
+        }
+
+        // THEN a failure event is emitted
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            XCTAssertEqual(emitter.eventCount(named: EventName.fail.rawValue), 1)
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 1.0)
+    }
+
+    func test_embeddedComponentBusHideFailure_fromBackgroundThread_callsStopLoadingOnMainThread() {
+        // GIVEN an EmbeddedComponentBusModule with a registered stop-loading handler
+        let expectation = expectation(description: "Stop-loading handler should be called")
+        let sut = EmbeddedComponentBusModule()
+        _ = sut.register(
+            viewId: "card-view",
+            stopLoadingHandler: {
+                XCTAssertTrue(Thread.isMainThread)
+                expectation.fulfill()
+            }
+        )
+
+        // WHEN hide(false) is called from a background thread
+        DispatchQueue.global().async {
+            sut.hide("card-view", success: NSNumber(value: false), event: [:])
+        }
+
+        // THEN the handler is invoked on the main thread
+        wait(for: [expectation], timeout: 1.0)
+    }
+
     func test_embeddedComponentBusHandle_withNilAction_doesNotEmitError() {
         // GIVEN an EmbeddedComponentBusModule with a mock emitter
         let expectation = expectation(description: "No error should be emitted")

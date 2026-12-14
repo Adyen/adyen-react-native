@@ -15,6 +15,7 @@ export type CheckoutStackParamList = {
     showInstant?: boolean;
   };
   CardForm: undefined;
+  CardFormCustomButton: undefined;
 };
 
 export const CheckoutStack =
@@ -58,6 +59,14 @@ export const CheckoutNavigator = (prop: CheckoutNavigatorProps) => {
         options={{
           ...modalScreenOptions,
           title: 'Card Form',
+        }}
+      />
+      <CheckoutStack.Screen
+        name="CardFormCustomButton"
+        component={Screens.CardFormCustomButton}
+        options={{
+          ...modalScreenOptions,
+          title: 'Card Form (Custom Button)',
         }}
       />
     </CheckoutStack.Navigator>
