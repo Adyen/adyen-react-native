@@ -158,7 +158,10 @@ package class BaseModule: RCTEventEmitter {
         BaseModule.session = nil
         BaseModule.currentModule = nil
         currentComponent = nil
+        dismissPresentedUI()
+    }
 
+    internal func dismissPresentedUI() {
         let root = BaseModule.presenterStack.first
         BaseModule.presenterStack.removeAll()
 

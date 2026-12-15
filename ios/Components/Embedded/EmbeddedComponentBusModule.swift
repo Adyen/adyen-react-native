@@ -19,7 +19,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     private var delegates: [String: EmbeddedComponentDelegateProxy] = [:]
 
     /// Shared action handler for all embedded views
-    private var actionHandler: AdyenActionComponent?
+    private(set) var actionHandler: AdyenActionComponent?
 
     /// ViewIds with active JS subscriptions
     private var subscribedViews: Set<String> = []
@@ -215,13 +215,14 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
                 dismiss(true)
             }
         } else {
-            delegates[viewId]?.onStopLoading?()
-            actionHandler?.cancelIfNeeded()
-            let root = BaseModule.presenterStack.first
-            BaseModule.presenterStack.removeAll()
-            if root?.presentedViewController != nil {
-                root?.dismiss(animated: true)
-            }
+            guard let proxy = delegates[viewId] else { return }
+            proxy.onStopLoading?()
+            guard let handler = actionHandler, handler.delegate === proxy else { return }
+            handler.delegate = nil
+            handler.cancelIfNeeded()
+            guard BaseModule.currentModule === self else { return }
+            BaseModule.currentModule = nil
+            dismissPresentedUI()
         }
     }
 

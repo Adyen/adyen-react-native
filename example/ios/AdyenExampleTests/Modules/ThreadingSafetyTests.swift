@@ -316,6 +316,52 @@ final class ThreadingSafetyTests: XCTestCase {
         wait(for: [expectation], timeout: 1.0)
     }
 
+    @MainActor
+    func test_embeddedComponentBusHideFailure_onlyDismissesTheOwningViewAction() throws {
+        let sut = EmbeddedComponentBusModule()
+        sut.createActionHandlerIfNeeded(context: Self.context, locale: nil)
+        let handler = try XCTUnwrap(sut.actionHandler)
+        let owner = sut.register(viewId: "owner")
+        handler.delegate = owner
+        let presenter = MockPresenterViewController()
+        BaseModule.currentModule = sut
+        BaseModule.presenterStack = [presenter]
+        var stopped = false
+        _ = sut.register(viewId: "other", stopLoadingHandler: { stopped = true })
+
+        sut.hide("other", success: false, event: [:])
+        sut.hide("unknown", success: false, event: [:])
+
+        XCTAssertTrue(stopped)
+        XCTAssertTrue(handler.delegate === owner)
+        XCTAssertTrue(BaseModule.currentPresenter === presenter)
+        XCTAssertFalse(presenter.dismissCalled)
+
+        sut.hide("owner", success: false, event: [:])
+
+        XCTAssertTrue(presenter.dismissCalled)
+        XCTAssertNil(BaseModule.currentPresenter)
+        XCTAssertNil(handler.delegate)
+    }
+
+    @MainActor
+    func test_embeddedComponentBusHideFailure_preservesAnotherModulesPresentation() throws {
+        let sut = EmbeddedComponentBusModule()
+        sut.createActionHandlerIfNeeded(context: Self.context, locale: nil)
+        let handler = try XCTUnwrap(sut.actionHandler)
+        handler.delegate = sut.register(viewId: "owner")
+        let other = TestableBaseModule()
+        let presenter = MockPresenterViewController()
+        BaseModule.currentModule = other
+        BaseModule.presenterStack = [presenter]
+
+        sut.hide("owner", success: false, event: [:])
+
+        XCTAssertTrue(BaseModule.currentModule === other)
+        XCTAssertTrue(BaseModule.currentPresenter === presenter)
+        XCTAssertFalse(presenter.dismissCalled)
+    }
+
     func test_embeddedComponentBusHideFailure_fromBackgroundThread_callsStopLoadingOnMainThread() {
         // GIVEN an EmbeddedComponentBusModule with a registered stop-loading handler
         let expectation = expectation(description: "Stop-loading handler should be called")
