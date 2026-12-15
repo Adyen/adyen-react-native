@@ -162,7 +162,8 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
 
     private func performSubmit(_ viewId: String) {
         guard let submitHandler = delegates[viewId]?.onSubmit else {
-            sendError(error: ModuleException.componentNotRegistered(viewId))
+            let proxy = delegates[viewId] ?? EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
+            proxy.sendError(error: ModuleException.componentNotRegistered(viewId))
             return
         }
         submitHandler()

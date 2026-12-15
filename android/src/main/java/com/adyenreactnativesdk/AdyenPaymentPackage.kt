@@ -45,7 +45,7 @@ class AdyenPaymentPackage : ReactPackage {
       AdyenCSEModule(reactContext),
       SessionHelperModule(reactContext, sharedBus),
       ActionModule(reactContext),
-      EmbeddedComponentBusModule(reactContext, sharedBus),
+      EmbeddedComponentBusModule(reactContext, emitter),
     )
   }
 

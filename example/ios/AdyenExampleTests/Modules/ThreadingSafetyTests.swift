@@ -308,6 +308,8 @@ final class ThreadingSafetyTests: XCTestCase {
         // THEN a failure event is emitted
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             XCTAssertEqual(emitter.eventCount(named: EventName.fail.rawValue), 1)
+            let body = emitter.lastEvent(named: EventName.fail.rawValue)?.body as? [String: Any]
+            XCTAssertEqual(body?["viewId"] as? String, "card-view")
             expectation.fulfill()
         }
 

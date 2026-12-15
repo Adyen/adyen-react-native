@@ -7,6 +7,8 @@ import com.adyenreactnativesdk.component.base.ModuleException
 import com.adyenreactnativesdk.react.ComponentContract
 import com.adyenreactnativesdk.util.messaging.EventName
 import com.adyenreactnativesdk.util.messaging.MessageBus
+import com.adyenreactnativesdk.util.messaging.MessageBusEmitter
+import com.adyenreactnativesdk.util.messaging.TaggedEmitter
 import com.adyenreactnativesdk.util.messaging.cardEvents
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactMethod
@@ -15,8 +17,8 @@ import com.facebook.react.bridge.ReadableMap
 
 class EmbeddedComponentBusModule(
   val context: ReactApplicationContext?,
-  messageBus: MessageBus,
-) : BaseAddressModule(context, messageBus) {
+  private val emitter: MessageBusEmitter,
+) : BaseAddressModule(context, MessageBus(emitter)) {
   private val subscribedViews: MutableSet<String> = mutableSetOf()
 
   override fun getName(): String = COMPONENT_NAME
@@ -49,11 +51,14 @@ class EmbeddedComponentBusModule(
 
   @ReactMethod
   fun submit(viewId: String) {
-    val consumer =
-      getConsumer(viewId)
-        ?: return sendError(ModuleException.NoConsumer(viewId))
-
-    consumer.onSubmit()
+    val consumer = getConsumer(viewId)
+    if (consumer != null) {
+      consumer.onSubmit()
+    } else {
+      val error = ModuleException.NoConsumer(viewId)
+      if (session != null) return sendError(error)
+      TaggedEmitter(emitter, viewId).sendError(EventName.ERROR, error)
+    }
   }
 
   @ReactMethod

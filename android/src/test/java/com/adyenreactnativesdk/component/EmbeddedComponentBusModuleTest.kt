@@ -7,21 +7,35 @@
 package com.adyenreactnativesdk.component
 
 import com.adyenreactnativesdk.react.ComponentContract
-import com.adyenreactnativesdk.util.messaging.MessageBus
+import com.adyenreactnativesdk.util.messaging.EventName
+import com.adyenreactnativesdk.util.messaging.MessageBusEmitter
+import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 
 class EmbeddedComponentBusModuleTest {
-  private val messageBus = mock(MessageBus::class.java)
+  private val emitter = mock(MessageBusEmitter::class.java)
   private val consumer = mock(ComponentContract::class.java)
-  private val sut = EmbeddedComponentBusModule(context = null, messageBus)
+  private val sut = EmbeddedComponentBusModule(context = null, emitter)
 
   @After
   fun tearDown() {
     EmbeddedComponentBusModule.clearConsumers()
+  }
+
+  @Test
+  fun missingConsumerErrorIncludesViewId() {
+    sut.submit(VIEW_ID)
+
+    val body = argumentCaptor<JSONObject>()
+    verify(emitter).sendEvent(eq(EventName.ERROR), body.capture())
+    assertEquals(VIEW_ID, body.firstValue.getString("viewId"))
   }
 
   @Test
