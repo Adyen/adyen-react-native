@@ -81,7 +81,10 @@ function CheckoutCard() {
 }
 ```
 
-Calling `submit()` validates the card form and, when valid, invokes the existing `onSubmit` callback with the payment data and component proxy. Call `component.hide(false)` after a recoverable submission failure to restore card interaction and allow another attempt.
+Calling `submit()` validates the card form. If the form is valid, what happens next depends on your `AdyenCheckout` flow:
+
+- **Advanced flow:** `onSubmit` receives the payment data and the component for this card form. Send the payment data to your server. If the request fails and the shopper can retry, call `component.hide(false)` to restore interaction with the form.
+- **Sessions flow:** The native SDK submits the payment without calling `onSubmit`. Use `onComplete` to handle the session result and `onError` to handle errors.
 
 ### 3D Secure 2
 
