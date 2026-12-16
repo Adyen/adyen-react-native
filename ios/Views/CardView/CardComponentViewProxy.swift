@@ -88,7 +88,7 @@ public final class CardComponentViewProxy: UIStackView {
         configurationJSON = nil
         lastReportedHeight = 0
         if let viewId {
-            EmbeddedComponentBusModule.shared?.unregister(viewId: viewId)
+            EmbeddedComponentBusModule.shared?.dispose(viewId: viewId)
         }
         viewId = nil
     }

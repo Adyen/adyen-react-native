@@ -6,12 +6,15 @@
 
 package com.adyenreactnativesdk.component
 
+import com.adyenreactnativesdk.component.base.BaseModule
 import com.adyenreactnativesdk.react.ComponentContract
 import com.adyenreactnativesdk.util.messaging.EventName
 import com.adyenreactnativesdk.util.messaging.MessageBusEmitter
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
@@ -26,7 +29,34 @@ class EmbeddedComponentBusModuleTest {
 
   @After
   fun tearDown() {
-    EmbeddedComponentBusModule.clearConsumers()
+    BaseModule.currentModule = null
+  }
+
+  @Test
+  fun resubscribingPreservesMountedConsumerUntilDisposal() {
+    BaseModule.currentModule = sut
+    sut.register(VIEW_ID, consumer)
+    sut.subscribe(VIEW_ID)
+    sut.unsubscribe(VIEW_ID)
+    sut.subscribe(VIEW_ID)
+    sut.submit(VIEW_ID)
+
+    verify(consumer).onSubmit()
+    assertSame(sut, BaseModule.currentModule)
+    sut.unsubscribe(VIEW_ID)
+    sut.unregister(VIEW_ID)
+    assertNull(BaseModule.currentModule)
+  }
+
+  @Test
+  fun disposingBeforeUnsubscribeCleansUpAfterLastSubscription() {
+    BaseModule.currentModule = sut
+    sut.register(VIEW_ID, consumer)
+    sut.subscribe(VIEW_ID)
+    sut.unregister(VIEW_ID)
+    assertSame(sut, BaseModule.currentModule)
+    sut.unsubscribe(VIEW_ID)
+    assertNull(BaseModule.currentModule)
   }
 
   @Test
@@ -40,7 +70,7 @@ class EmbeddedComponentBusModuleTest {
 
   @Test
   fun submitRoutesToRegisteredConsumer() {
-    EmbeddedComponentBusModule.register(VIEW_ID, consumer)
+    sut.register(VIEW_ID, consumer)
 
     sut.submit(VIEW_ID)
 
@@ -49,7 +79,7 @@ class EmbeddedComponentBusModuleTest {
 
   @Test
   fun hideFailureStopsLoadingWithoutUnregisteringConsumer() {
-    EmbeddedComponentBusModule.register(VIEW_ID, consumer)
+    sut.register(VIEW_ID, consumer)
 
     sut.hide(VIEW_ID, success = false, message = null)
 

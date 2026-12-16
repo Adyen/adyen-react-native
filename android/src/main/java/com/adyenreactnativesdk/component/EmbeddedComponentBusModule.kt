@@ -14,7 +14,9 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.module.annotations.ReactModule
 
+@ReactModule(name = EmbeddedComponentBusModule.COMPONENT_NAME)
 class EmbeddedComponentBusModule(
   val context: ReactApplicationContext?,
   private val emitter: MessageBusEmitter,
@@ -35,16 +37,20 @@ class EmbeddedComponentBusModule(
   fun removeListeners(count: Int?) { // No JS events expected
   }
 
+  @Synchronized
   @ReactMethod
   fun subscribe(viewId: String) {
     subscribedViews.add(viewId)
   }
 
+  @Synchronized
   @ReactMethod
   fun unsubscribe(viewId: String) {
-    subscribedViews.remove(viewId)
-    Companion.unregister(viewId)
-    if (subscribedViews.isEmpty()) {
+    if (subscribedViews.remove(viewId)) cleanupIfIdle()
+  }
+
+  private fun cleanupIfIdle() {
+    if (subscribedViews.isEmpty() && consumers.isEmpty()) {
       cleanup()
     }
   }
@@ -122,12 +128,9 @@ class EmbeddedComponentBusModule(
     message: ReadableMap?,
   ) {
     if (success) {
-      Companion.unregister(viewId)
+      unregister(viewId)
     } else {
       getConsumer(viewId)?.onStopLoading()
-    }
-    if (subscribedViews.isEmpty()) {
-      cleanup()
     }
   }
 
@@ -138,30 +141,27 @@ class EmbeddedComponentBusModule(
     cleanup()
   }
 
+  /** Registry of viewId (reactTag) → ViewState implementing ComponentContract */
+  private val consumers: MutableMap<String, ComponentContract> = mutableMapOf()
+
+  @Synchronized
+  fun register(
+    viewId: String,
+    contract: ComponentContract,
+  ) {
+    consumers[viewId] = contract
+  }
+
+  @Synchronized
+  fun unregister(viewId: String) {
+    if (consumers.remove(viewId) != null) cleanupIfIdle()
+  }
+
+  @Synchronized
+  private fun getConsumer(viewId: String): ComponentContract? = consumers[viewId]
+
   companion object {
-    private const val COMPONENT_NAME = "AdyenComponentBus"
+    const val COMPONENT_NAME = "AdyenComponentBus"
     private const val TAG = "EmbeddedComponentBusModule"
-
-    /** Registry of viewId (reactTag) → ViewState implementing ComponentContract */
-    private val consumers: MutableMap<String, ComponentContract> = mutableMapOf()
-
-    @Synchronized
-    fun register(
-      viewId: String,
-      contract: ComponentContract,
-    ) {
-      consumers[viewId] = contract
-    }
-
-    @Synchronized
-    fun unregister(viewId: String) {
-      consumers.remove(viewId)
-    }
-
-    @Synchronized
-    fun getConsumer(viewId: String): ComponentContract? = consumers[viewId]
-
-    @Synchronized
-    fun clearConsumers() = consumers.clear()
   }
 }

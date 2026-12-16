@@ -41,6 +41,41 @@ final class ThreadingSafetyTests: XCTestCase {
         XCTAssertNil(BaseModule.currentPresenter)
     }
 
+    @MainActor
+    func test_embeddedCardResubscription_preservesRegistrationUntilDisposal() {
+        let sut = EmbeddedComponentBusModule()
+        BaseModule.currentModule = sut
+        let view = CardComponentViewProxy(frame: .zero)
+        view.viewId = "card"
+        var submissions = 0
+        _ = sut.register(viewId: "card", submitHandler: { submissions += 1 })
+        sut.emitterOverride = MockEmitter()
+        sut.subscribe("card")
+        sut.unsubscribe("card")
+        sut.subscribe("card")
+        sut.submit("card")
+
+        XCTAssertEqual(submissions, 1)
+        XCTAssertTrue(BaseModule.currentModule === sut)
+        sut.unsubscribe("card")
+        view.dispose()
+        XCTAssertNil(BaseModule.currentModule)
+    }
+
+    @MainActor
+    func test_embeddedCardDisposal_waitsForLastSubscriptionBeforeCleanup() {
+        let sut = EmbeddedComponentBusModule()
+        BaseModule.currentModule = sut
+        let view = CardComponentViewProxy(frame: .zero)
+        view.viewId = "card"
+        _ = sut.register(viewId: "card")
+        sut.subscribe("card")
+        view.dispose()
+        XCTAssertTrue(BaseModule.currentModule === sut)
+        sut.unsubscribe("card")
+        XCTAssertNil(BaseModule.currentModule)
+    }
+
     func test_embeddedComponentBusUnsubscribe_fromBackgroundThread_dismissesPresenterOnMainThread() {
         // GIVEN an EmbeddedComponentBusModule with a subscribed, presented view
         let expectation = expectation(description: "Presenter should be dismissed")

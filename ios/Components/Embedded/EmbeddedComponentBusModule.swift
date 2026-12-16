@@ -64,6 +64,12 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
         }
     }
 
+    func dispose(viewId: String) {
+        guard delegates[viewId] != nil else { return }
+        unregister(viewId: viewId)
+        cleanUpIfIdle()
+    }
+
     // MARK: - Lookup handler storage (called by EmbeddedComponentDelegateProxy)
 
     func storeLookupHandler(for viewId: String, handler: @escaping ([LookupAddressModel]) -> Void) {
@@ -153,9 +159,12 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func performUnsubscribe(_ viewId: String) {
-        subscribedViews.remove(viewId)
-        unregister(viewId: viewId)
-        if subscribedViews.isEmpty {
+        guard subscribedViews.remove(viewId) != nil else { return }
+        cleanUpIfIdle()
+    }
+
+    private func cleanUpIfIdle() {
+        if subscribedViews.isEmpty, delegates.isEmpty {
             performCleanUp()
         }
     }
