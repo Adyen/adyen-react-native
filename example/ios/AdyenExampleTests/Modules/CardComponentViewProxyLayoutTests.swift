@@ -128,9 +128,12 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         _ = bus.register(viewId: "another-card")
 
         component.cardComponentDelegate?.didSubmit(lastFour: "1234", finalBIN: "411111", component: component)
+        XCTAssertTrue(emitter.events.isEmpty)
+        let data = PaymentComponentData(paymentMethodDetails: InstantPaymentDetails(type: .payPal), amount: nil, order: nil)
+        component.delegate?.didSubmit(data, from: component)
 
         XCTAssertTrue(bus.supportedEvents().contains("didStartSubmitCallback"))
-        XCTAssertEqual(emitter.events.map(\.name), ["didStartSubmitCallback"])
+        XCTAssertEqual(emitter.events.map(\.name), ["didStartSubmitCallback", "didSubmitCallback"])
         XCTAssertEqual(emitter.events.first?.body as? [String: String], ["viewId": "card-view"])
     }
 

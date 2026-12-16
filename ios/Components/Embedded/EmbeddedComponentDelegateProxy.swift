@@ -18,17 +18,20 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
 
     let viewId: String
     weak var bus: EmbeddedComponentBusModule?
+    private let paymentDelegate: PaymentComponentDelegate?
     var onSubmit: (() -> Void)?
     var onStopLoading: (() -> Void)?
 
     init(
         viewId: String,
         bus: EmbeddedComponentBusModule,
+        paymentDelegate: PaymentComponentDelegate? = nil,
         onSubmit: (() -> Void)? = nil,
         onStopLoading: (() -> Void)? = nil
     ) {
         self.viewId = viewId
         self.bus = bus
+        self.paymentDelegate = paymentDelegate
         self.onSubmit = onSubmit
         self.onStopLoading = onStopLoading
         super.init()
@@ -54,14 +57,22 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
 // MARK: - PaymentComponentDelegate
 
 extension EmbeddedComponentDelegateProxy: PaymentComponentDelegate {
-    func didSubmit(_ data: PaymentComponentData, from _: any PaymentComponent) {
-        guard let bus else { return }
+    func didSubmit(_ data: PaymentComponentData, from component: any PaymentComponent) {
+        bus?.sendEvent(event: .submitStarted, body: taggedBody([:]))
+        if let paymentDelegate {
+            paymentDelegate.didSubmit(data, from: component)
+            return
+        }
         let extra = (data.paymentMethod as? ApplePayDetails)?.extraData
         let response = SubmitData(paymentData: data.jsonObject, extra: extra)
-        bus.sendEvent(event: .submit, body: taggedBody(response.jsonObject))
+        bus?.sendEvent(event: .submit, body: taggedBody(response.jsonObject))
     }
 
-    func didFail(with error: Error, from _: any PaymentComponent) {
+    func didFail(with error: Error, from component: any PaymentComponent) {
+        if let paymentDelegate {
+            paymentDelegate.didFail(with: error, from: component)
+            return
+        }
         sendError(error: error)
     }
 }
@@ -94,7 +105,6 @@ extension EmbeddedComponentDelegateProxy: ActionComponentDelegate {
 extension EmbeddedComponentDelegateProxy: CardComponentDelegate {
     func didSubmit(lastFour _: String, finalBIN _: String, component _: CardComponent) {
         // lastFour/finalBIN are not forwarded to JS
-        bus?.sendEvent(event: .submitStarted, body: taggedBody([:]))
     }
 
     func didChangeBIN(_ value: String, component _: CardComponent) {

@@ -160,7 +160,7 @@ public final class CardComponentViewProxy: UIStackView {
             configuration: cardConfig
         )
         component.cardComponentDelegate = proxy
-        component.delegate = BaseModule.session ?? proxy
+        component.delegate = proxy
         EmbeddedComponentBusModule.shared?.createActionHandlerIfNeeded(context: context, locale: locale)
         return component
     }

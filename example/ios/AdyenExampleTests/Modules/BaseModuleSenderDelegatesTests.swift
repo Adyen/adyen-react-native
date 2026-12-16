@@ -38,6 +38,24 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
 
     // MARK: - PaymentComponentDelegate Tests
 
+    func test_embeddedSubmission_forwardsPaymentAndErrorToOriginalDelegate() {
+        let previous = EmbeddedComponentBusModule.shared
+        defer { EmbeddedComponentBusModule.shared = previous }
+        let bus = EmbeddedComponentBusModule()
+        let events = MockEmitter()
+        bus.emitterOverride = events
+        let proxy = bus.register(viewId: "embedded", paymentDelegate: sut)
+        let component = MockPaymentComponent()
+        let data = PaymentComponentData(paymentMethodDetails: InstantPaymentDetails(type: .payPal), amount: nil, order: nil)
+
+        proxy.didSubmit(data, from: component)
+        proxy.didFail(with: NSError(domain: "test", code: 1), from: component)
+
+        XCTAssertEqual(events.events.map(\.name), ["didStartSubmitCallback"])
+        XCTAssertEqual(events.events.first?.body as? [String: String], ["viewId": "embedded"])
+        XCTAssertEqual(mockEmitter.events.map(\.name), ["didSubmitCallback", "didFailCallback"])
+    }
+
     func test_didSubmit_sendsSubmitEvent() {
         // GIVEN
         let details = InstantPaymentDetails(type: .payPal)

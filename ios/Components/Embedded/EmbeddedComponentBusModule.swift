@@ -41,12 +41,14 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
 
     func register(
         viewId: String,
+        paymentDelegate: PaymentComponentDelegate? = BaseModule.session,
         submitHandler: (() -> Void)? = nil,
         stopLoadingHandler: (() -> Void)? = nil
     ) -> EmbeddedComponentDelegateProxy {
         let proxy = EmbeddedComponentDelegateProxy(
             viewId: viewId,
             bus: self,
+            paymentDelegate: paymentDelegate,
             onSubmit: submitHandler,
             onStopLoading: stopLoadingHandler
         )
