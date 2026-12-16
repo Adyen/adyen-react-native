@@ -186,19 +186,19 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     private func performHandle(_ viewId: String, action actionDict: NSDictionary?) {
         guard let actionDict else { return }
         guard let handler = actionHandler, let proxy = delegates[viewId] else {
-            sendError(error: ModuleException.componentNotRegistered(viewId))
-            return
+            return sendRegistrationError(viewId)
         }
         do {
             let action = try parseAction(from: actionDict)
             handler.delegate = proxy
             handler.handle(action)
         } catch {
-            sendError(error: error)
+            proxy.sendError(error: error)
         }
     }
 
     private func performUpdate(_ viewId: String, results: NSArray?) {
+        guard delegates[viewId] != nil else { return sendRegistrationError(viewId) }
         guard let lookupHandler = lookupHandlers[viewId] else { return }
 
         let addressModels: [LookupAddressModel] = (results ?? [])
@@ -208,6 +208,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func performConfirm(_ viewId: String, success: NSNumber, address: NSDictionary) {
+        guard delegates[viewId] != nil else { return sendRegistrationError(viewId) }
         guard let lookupCompletionHandler = lookupCompletionHandlers[viewId] else { return }
 
         if !success.boolValue, let message = address[Keys.message] as? String {

@@ -131,7 +131,7 @@ public final class CardComponentViewProxy: UIStackView {
         } catch {
             self.hasComponent = false
             componentBus.unregister(viewId: viewId)
-            componentBus.sendError(error: error)
+            proxy.sendError(error: error)
             return
         }
     }

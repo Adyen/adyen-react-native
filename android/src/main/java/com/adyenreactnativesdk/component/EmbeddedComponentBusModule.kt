@@ -55,16 +55,23 @@ class EmbeddedComponentBusModule(
     }
   }
 
+  private fun sendViewError(
+    viewId: String,
+    error: Exception,
+  ) {
+    if (session != null) return sendError(error)
+    TaggedEmitter(emitter, viewId).sendError(EventName.ERROR, error)
+  }
+
+  private fun resolveConsumer(viewId: String): ComponentContract? =
+    getConsumer(viewId) ?: run {
+      sendViewError(viewId, ModuleException.NoConsumer(viewId))
+      null
+    }
+
   @ReactMethod
   fun submit(viewId: String) {
-    val consumer = getConsumer(viewId)
-    if (consumer != null) {
-      consumer.onSubmit()
-    } else {
-      val error = ModuleException.NoConsumer(viewId)
-      if (session != null) return sendError(error)
-      TaggedEmitter(emitter, viewId).sendError(EventName.ERROR, error)
-    }
+    resolveConsumer(viewId)?.onSubmit()
   }
 
   @ReactMethod
@@ -72,17 +79,14 @@ class EmbeddedComponentBusModule(
     viewId: String,
     actionMap: ReadableMap?,
   ) {
+    val consumer = resolveConsumer(viewId) ?: return
     val action =
       try {
         parseActionFromMap(actionMap)
       } catch (e: Exception) {
         Log.w(TAG, "Failed to parse action", e)
-        return sendError(e)
+        return sendViewError(viewId, e)
       }
-
-    val consumer =
-      getConsumer(viewId)
-        ?: return sendError(ModuleException.NoConsumer(viewId))
 
     consumer.onAction(action)
   }
@@ -92,11 +96,7 @@ class EmbeddedComponentBusModule(
     viewId: String,
     array: ReadableArray?,
   ) {
-    val consumer =
-      getConsumer(viewId)
-        ?: return sendError(ModuleException.NoConsumer(viewId))
-
-    consumer.onAddressLookupOptions(parseAddressOptions(array))
+    resolveConsumer(viewId)?.onAddressLookupOptions(parseAddressOptions(array))
   }
 
   @ReactMethod
@@ -105,9 +105,7 @@ class EmbeddedComponentBusModule(
     success: Boolean,
     address: ReadableMap?,
   ) {
-    val consumer =
-      getConsumer(viewId)
-        ?: return sendError(ModuleException.NoConsumer(viewId))
+    val consumer = resolveConsumer(viewId) ?: return
 
     if (success) {
       try {

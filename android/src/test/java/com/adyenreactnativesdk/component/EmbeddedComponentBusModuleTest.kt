@@ -102,10 +102,13 @@ class EmbeddedComponentBusModuleTest {
   @Test
   fun missingConsumerErrorIncludesViewId() {
     sut.submit(VIEW_ID)
+    sut.handle("action", null)
+    sut.update("lookup", null)
+    sut.confirm("confirm", true, null)
 
     val body = argumentCaptor<JSONObject>()
-    verify(emitter).sendEvent(eq(EventName.ERROR), body.capture())
-    assertEquals(VIEW_ID, body.firstValue.getString("viewId"))
+    verify(emitter, times(4)).sendEvent(eq(EventName.ERROR), body.capture())
+    assertEquals(listOf(VIEW_ID, "action", "lookup", "confirm"), body.allValues.map { it.getString("viewId") })
   }
 
   @Test

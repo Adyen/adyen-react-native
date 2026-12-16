@@ -161,6 +161,7 @@ final class ThreadingSafetyTests: XCTestCase {
         let expectation = expectation(description: "Lookup handler should be called")
         let sut = EmbeddedComponentBusModule()
 
+        _ = sut.register(viewId: "card-view")
         sut.storeLookupHandler(for: "card-view") { addresses in
             // THEN the handler is invoked on the main thread with the decoded addresses
             XCTAssertTrue(Thread.isMainThread)
@@ -182,6 +183,7 @@ final class ThreadingSafetyTests: XCTestCase {
         let expectation = expectation(description: "Completion handler should receive success")
         let sut = EmbeddedComponentBusModule()
 
+        _ = sut.register(viewId: "card-view")
         sut.storeLookupCompletionHandler(for: "card-view") { result in
             // THEN the handler is invoked on the main thread with a success result
             XCTAssertTrue(Thread.isMainThread)
@@ -205,6 +207,7 @@ final class ThreadingSafetyTests: XCTestCase {
         let expectation = expectation(description: "Completion handler should receive failure")
         let sut = EmbeddedComponentBusModule()
 
+        _ = sut.register(viewId: "card-view")
         sut.storeLookupCompletionHandler(for: "card-view") { result in
             // THEN the handler is invoked on the main thread with a failure result
             XCTAssertTrue(Thread.isMainThread)
@@ -281,6 +284,7 @@ final class ThreadingSafetyTests: XCTestCase {
         wait(for: [expectation], timeout: 1.0)
         XCTAssertGreaterThanOrEqual(emitter.eventCount, 1)
         XCTAssertTrue(emitter.sentOnMainThread)
+        XCTAssertEqual(emitter.viewId, "card-view")
     }
 
     func test_embeddedComponentBusHide_fromBackgroundThread_dismissesPresenterOnMainThread() {
@@ -442,6 +446,20 @@ final class ThreadingSafetyTests: XCTestCase {
         wait(for: [expectation], timeout: 1.0)
     }
 
+    @MainActor
+    func test_unregisteredCommands_reportTheOriginatingView() {
+        let sut = EmbeddedComponentBusModule()
+        let emitter = MockEmitter()
+        sut.emitterOverride = emitter
+        sut.handle("one", action: [:])
+        sut.update("two", results: [])
+        sut.confirm("three", success: true, address: [:])
+
+        let errors = emitter.events.compactMap { $0.body as? [String: Any] }
+        XCTAssertEqual(errors.compactMap { $0["viewId"] as? String }, ["one", "two", "three"])
+        XCTAssertTrue(errors.allSatisfy { $0["errorCode"] as? String == "componentNotRegistered" })
+    }
+
     func test_embeddedComponentBusHandle_withNilAction_doesNotEmitError() {
         // GIVEN an EmbeddedComponentBusModule with a mock emitter
         let expectation = expectation(description: "No error should be emitted")
@@ -562,11 +580,13 @@ private final class TestableBaseModule: BaseModule {
 }
 
 private final class ThreadTrackingEmitter: EventEmitter {
+    private(set) var viewId: String?
     private(set) var eventCount = 0
     private(set) var sentOnMainThread = false
     var onSend: (() -> Void)?
 
     func send(event: EventName, body: Any?) {
+        viewId = (body as? [String: Any])?["viewId"] as? String
         eventCount += 1
         sentOnMainThread = Thread.isMainThread
         onSend?()
