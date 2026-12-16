@@ -7,6 +7,7 @@
 import Foundation
 
 internal enum EventName: String, CaseIterable {
+    case submitStarted = "didStartSubmitCallback"
     case submit = "didSubmitCallback"
     case additionalDetails = "didProvideCallback"
     case complete = "didCompleteCallback"

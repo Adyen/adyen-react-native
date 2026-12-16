@@ -119,6 +119,21 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         XCTAssertNil(cardComponent.configuration.localizationParameters)
     }
 
+    func test_embeddedCardSubmission_emitsOnlyTheOriginatingViewId() throws {
+        let host = mountCardView(in: makePage(), atY: 0)
+        let component = try XCTUnwrap(host.proxy.cardComponent)
+        let bus = try XCTUnwrap(EmbeddedComponentBusModule.shared)
+        let emitter = MockEmitter()
+        bus.emitterOverride = emitter
+        _ = bus.register(viewId: "another-card")
+
+        component.cardComponentDelegate?.didSubmit(lastFour: "1234", finalBIN: "411111", component: component)
+
+        XCTAssertTrue(bus.supportedEvents().contains("didStartSubmitCallback"))
+        XCTAssertEqual(emitter.events.map(\.name), ["didStartSubmitCallback"])
+        XCTAssertEqual(emitter.events.first?.body as? [String: String], ["viewId": "card-view"])
+    }
+
     func test_cardView_hidesSubmitButton_whenShowSubmitButtonIsFalse() {
         // GIVEN a card view with the default submit button vs one with showSubmitButton = false
         let defaultCardView = mountCardView(

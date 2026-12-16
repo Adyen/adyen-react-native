@@ -93,7 +93,8 @@ extension EmbeddedComponentDelegateProxy: ActionComponentDelegate {
 
 extension EmbeddedComponentDelegateProxy: CardComponentDelegate {
     func didSubmit(lastFour _: String, finalBIN _: String, component _: CardComponent) {
-        // No-op: lastFour/finalBIN are not forwarded to JS
+        // lastFour/finalBIN are not forwarded to JS
+        bus?.sendEvent(event: .submitStarted, body: taggedBody([:]))
     }
 
     func didChangeBIN(_ value: String, component _: CardComponent) {

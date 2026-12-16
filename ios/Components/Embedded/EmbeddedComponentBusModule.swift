@@ -29,7 +29,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     private var lookupCompletionHandlers: [String: (Result<PostalAddress, Error>) -> Void] = [:]
 
     override package func supportedEvents() -> [String]! {
-        super.supportedEvents() + EventName.cardEvents.map(\.rawValue)
+        super.supportedEvents() + (EventName.cardEvents + [.submitStarted]).map(\.rawValue)
     }
 
     override init() {
