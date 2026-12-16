@@ -171,13 +171,16 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
         }
     }
 
+    private func sendRegistrationError(_ viewId: String) {
+        let proxy = delegates[viewId] ?? EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
+        proxy.sendError(error: ModuleException.componentNotRegistered(viewId))
+    }
+
     private func performSubmit(_ viewId: String) {
-        guard let submitHandler = delegates[viewId]?.onSubmit else {
-            let proxy = delegates[viewId] ?? EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
-            proxy.sendError(error: ModuleException.componentNotRegistered(viewId))
-            return
+        guard let proxy = delegates[viewId], proxy.onSubmit != nil else {
+            return sendRegistrationError(viewId)
         }
-        submitHandler()
+        proxy.submit()
     }
 
     private func performHandle(_ viewId: String, action actionDict: NSDictionary?) {
@@ -227,7 +230,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
             }
         } else {
             guard let proxy = delegates[viewId] else { return }
-            proxy.onStopLoading?()
+            proxy.stopLoading()
             guard let handler = actionHandler, handler.delegate === proxy else { return }
             handler.delegate = nil
             handler.cancelIfNeeded()

@@ -52,12 +52,10 @@ export function useSubscriptionManager(
     (viewId: string, onSubmitStarted?: () => void) => {
       if (subscriptions.current.has(viewId)) return;
       const proxy = new EmbeddedComponentProxy(EmbeddedComponentBus, viewId);
-      const bag = startEventListeners(
-        proxy,
-        eventHandlerRefs,
-        viewId,
-        onSubmitStarted
-      );
+      const bag = startEventListeners(proxy, eventHandlerRefs, viewId, () => {
+        EmbeddedComponentBus.markSubmitting(viewId);
+        onSubmitStarted?.();
+      });
       subscriptions.current.set(viewId, bag);
       EmbeddedComponentBus.subscribe(viewId);
     },

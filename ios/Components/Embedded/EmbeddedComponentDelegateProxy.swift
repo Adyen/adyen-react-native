@@ -19,6 +19,8 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
     let viewId: String
     weak var bus: EmbeddedComponentBusModule?
     private let paymentDelegate: PaymentComponentDelegate?
+    private var submitting = false
+    var validate: (() -> Bool)?
     var onSubmit: (() -> Void)?
     var onStopLoading: (() -> Void)?
 
@@ -43,6 +45,17 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
         return dict
     }
 
+    func submit() {
+        guard !submitting, let onSubmit, validate?() != false else { return }
+        submitting = true
+        onSubmit()
+    }
+
+    func stopLoading() {
+        submitting = false
+        onStopLoading?()
+    }
+
     internal func sendError(error: Error) {
         guard let bus else { return }
         let errorToSend = bus.checkErrorType(error)
@@ -58,6 +71,7 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
 
 extension EmbeddedComponentDelegateProxy: PaymentComponentDelegate {
     func didSubmit(_ data: PaymentComponentData, from component: any PaymentComponent) {
+        submitting = true
         bus?.sendEvent(event: .submitStarted, body: taggedBody([:]))
         if let paymentDelegate {
             paymentDelegate.didSubmit(data, from: component)
@@ -69,6 +83,7 @@ extension EmbeddedComponentDelegateProxy: PaymentComponentDelegate {
     }
 
     func didFail(with error: Error, from component: any PaymentComponent) {
+        submitting = false
         if let paymentDelegate {
             paymentDelegate.didFail(with: error, from: component)
             return

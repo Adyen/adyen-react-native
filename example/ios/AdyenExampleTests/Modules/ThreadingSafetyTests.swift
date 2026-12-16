@@ -307,6 +307,30 @@ final class ThreadingSafetyTests: XCTestCase {
         XCTAssertNil(BaseModule.currentPresenter)
     }
 
+    @MainActor
+    func test_embeddedSubmit_blocksOnlyValidInFlightAttemptsPerView() {
+        let sut = EmbeddedComponentBusModule()
+        var submissions = 0
+        var valid = false
+        let proxy = sut.register(viewId: "card", submitHandler: { submissions += 1 })
+        proxy.validate = { valid }
+        var otherSubmissions = 0
+        _ = sut.register(viewId: "other", submitHandler: { otherSubmissions += 1 })
+
+        sut.submit("card")
+        XCTAssertEqual(submissions, 0)
+        valid = true
+        sut.submit("card")
+        sut.submit("card")
+        sut.submit("other")
+        XCTAssertEqual(submissions, 1)
+        XCTAssertEqual(otherSubmissions, 1)
+
+        sut.hide("card", success: false, event: [:])
+        sut.submit("card")
+        XCTAssertEqual(submissions, 2)
+    }
+
     func test_embeddedComponentBusSubmit_fromBackgroundThread_callsHandlerOnMainThread() {
         // GIVEN an EmbeddedComponentBusModule with a registered submit handler
         let expectation = expectation(description: "Submit handler should be called")

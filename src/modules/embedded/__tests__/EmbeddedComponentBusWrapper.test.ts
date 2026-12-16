@@ -77,6 +77,35 @@ describe('EmbeddedComponentBusWrapper', () => {
   });
 
   describe('submit', () => {
+    test('blocks repeated taps per view and allows retry after validation', () => {
+      const wrapper = new EmbeddedComponentBusWrapper(mockNativeModule);
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(100);
+      try {
+        wrapper.submit('a');
+        wrapper.submit('a');
+        wrapper.submit('b');
+        expect(mockNativeModule.submit.mock.calls).toEqual([['a'], ['b']]);
+        clock.mockReturnValue(1000);
+        wrapper.submit('a');
+        expect(mockNativeModule.submit).toHaveBeenCalledTimes(3);
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    test('keeps a started payment blocked until retry or disposal', () => {
+      const wrapper = new EmbeddedComponentBusWrapper(mockNativeModule);
+      wrapper.markSubmitting('a');
+      wrapper.submit('a');
+      expect(mockNativeModule.submit).not.toHaveBeenCalled();
+      wrapper.hide('a', false);
+      wrapper.submit('a');
+      wrapper.markSubmitting('a');
+      wrapper.unsubscribe('a');
+      wrapper.submit('a');
+      expect(mockNativeModule.submit).toHaveBeenCalledTimes(2);
+    });
+
     test('should call native module submit with viewId', () => {
       const wrapper = new EmbeddedComponentBusWrapper(mockNativeModule);
       wrapper.submit('CardComponent');

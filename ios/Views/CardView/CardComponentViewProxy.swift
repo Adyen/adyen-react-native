@@ -123,6 +123,7 @@ public final class CardComponentViewProxy: UIStackView {
                 proxy: proxy
             )
             self.cardComponent = component
+            proxy.validate = { [weak component] in component?.validate() ?? false }
             proxy.onSubmit = { [weak component] in component?.submit() }
             proxy.onStopLoading = { [weak component] in component?.stopLoading() }
             loadComponentView(component)

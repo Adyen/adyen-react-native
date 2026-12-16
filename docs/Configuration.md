@@ -94,7 +94,7 @@ function CheckoutCard({ submitting, onSubmitStarted }: {
 - **Advanced flow:** `onSubmit` receives the payment data and the component for this card form. Send the payment data to your server. If the request fails and the shopper can retry, call `component.hide(false)` to restore interaction with the form.
 - **Sessions flow:** The native SDK submits the payment without calling `onSubmit`. Use `onComplete` to handle the session result and `onError` to handle errors.
 
-Reset `submitting` when the attempt ends or the shopper can retry.
+Reset `submitting` when the attempt ends or the shopper can retry. `submit()` ignores repeat taps on the same view for 500 ms and blocks further submissions after the start notification until a recoverable `hide(false)` or unmount. This UI protection does not replace server-side idempotency.
 
 ### 3D Secure 2
 
