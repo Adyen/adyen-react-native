@@ -109,6 +109,7 @@ class EmbeddedComponentBusModuleTest {
     val body = argumentCaptor<JSONObject>()
     verify(emitter, times(4)).sendEvent(eq(EventName.ERROR), body.capture())
     assertEquals(listOf(VIEW_ID, "action", "lookup", "confirm"), body.allValues.map { it.getString("viewId") })
+    assertTrue(body.allValues.all { it.getString("errorCode") == "componentNotRegistered" })
   }
 
   @Test

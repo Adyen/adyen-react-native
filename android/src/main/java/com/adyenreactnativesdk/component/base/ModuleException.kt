@@ -110,7 +110,7 @@ sealed class ModuleException(
   class NoConsumer(
     val name: String,
   ) : ModuleException(
-      code = "noConsumer",
+      code = "componentNotRegistered",
       message = "No View is registered in EmbeddedComponentBus as $name",
     )
 
