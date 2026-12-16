@@ -86,6 +86,8 @@ Calling `submit()` validates the card form. If the form is valid, what happens n
 - **Advanced flow:** `onSubmit` receives the payment data and the component for this card form. Send the payment data to your server. If the request fails and the shopper can retry, call `component.hide(false)` to restore interaction with the form.
 - **Sessions flow:** The native SDK submits the payment without calling `onSubmit`. Use `onComplete` to handle the session result and `onError` to handle errors.
 
+Your app controls the external button's loading state. In Advanced flow, disable it in `onSubmit` and keep it disabled through any additional actions. Re-enable it if the shopper can retry. Don't disable it just because the shopper pressed Pay: if validation fails, the form shows field errors without calling `onSubmit`. Sessions flow doesn't expose a callback when submission starts.
+
 ### 3D Secure 2
 
 | Parameter         | Description                                                                                                                                                                                                                                      | Required |

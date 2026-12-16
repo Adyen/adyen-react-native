@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useRef, useState } from 'react';
 import { Text, ActivityIndicator, View } from 'react-native';
 import { AdyenCheckout } from '@adyen/react-native';
 import type {
@@ -11,6 +11,7 @@ import type {
   StoredPaymentMethod,
 } from '@adyen/react-native';
 import Styles from '../common/Styles';
+import { CardSubmittingContext } from '../CardFormCustomButton';
 import TopView from './components/TopView';
 import { useAppContext } from '../../hooks/useAppContext';
 import { processAdyenError } from './utils/processAdyenError';
@@ -22,6 +23,8 @@ import { checkoutConfiguration } from '../../settings/checkoutConfiguration';
 const AdvancedCheckout = () => {
   const { configuration, processResult, apiClient } = useAppContext();
   const [loading, setLoading] = useState(true);
+  const [cardSubmitting, setCardSubmitting] = useState(false);
+  const pendingCard = useRef<AdyenComponent | null>(null);
   const [initError, setError] = useState<string | undefined>(undefined);
   const [paymentMethods, setPaymentMethods] = useState<
     PaymentMethodsResponse | undefined
@@ -42,12 +45,23 @@ const AdvancedCheckout = () => {
     refreshPaymentMethods();
   }, [configuration, setPaymentMethods, setLoading, apiClient]);
 
+  const finishCardSubmission = useCallback((component: AdyenComponent) => {
+    if (pendingCard.current !== component) return;
+    pendingCard.current = null;
+    setCardSubmitting(false);
+  }, []);
+
   const didSubmit = useCallback(
     async (
       data: PaymentMethodData,
       nativeComponent: AdyenActionComponent,
       _extra: any // extra info for Apple and Google Pay
     ) => {
+      if (data.paymentMethod.type === 'scheme') {
+        if (pendingCard.current === nativeComponent) return;
+        pendingCard.current = nativeComponent;
+        setCardSubmitting(true);
+      }
       try {
         const result = await apiClient.payments(
           data,
@@ -56,14 +70,15 @@ const AdvancedCheckout = () => {
         );
         if (result.action) {
           nativeComponent.handle(result.action);
-        } else {
-          processResult(result, nativeComponent);
+          return;
         }
+        processResult(result, nativeComponent);
       } catch (error) {
         processError(error, nativeComponent);
       }
+      finishCardSubmission(nativeComponent);
     },
-    [configuration, processResult, apiClient]
+    [configuration, processResult, apiClient, finishCardSubmission]
   );
 
   const didProvide = useCallback(
@@ -73,23 +88,27 @@ const AdvancedCheckout = () => {
         processResult(result, nativeComponent);
       } catch (error) {
         processError(error, nativeComponent);
+      } finally {
+        finishCardSubmission(nativeComponent);
       }
     },
-    [processResult, apiClient]
+    [processResult, apiClient, finishCardSubmission]
   );
 
   const didFail = useCallback(
     async (error: AdyenError, nativeComponent: AdyenComponent) => {
+      finishCardSubmission(nativeComponent);
       processAdyenError(error, nativeComponent);
     },
-    []
+    [finishCardSubmission]
   );
 
   const didComplete = useCallback(
     async (result: PaymentResponse, nativeComponent: AdyenComponent) => {
+      finishCardSubmission(nativeComponent);
       processResult(result, nativeComponent);
     },
-    [processResult]
+    [processResult, finishCardSubmission]
   );
 
   const onDisableStoredPaymentMethod = useCallback(
@@ -149,12 +168,14 @@ const AdvancedCheckout = () => {
         onComplete={didComplete}
         onError={didFail}
       >
-        <CheckoutNavigator
-          showDropIn={true}
-          showEmbeddedComponents={true}
-          showDropBasedComponents={true}
-          showInstant={true}
-        />
+        <CardSubmittingContext.Provider value={cardSubmitting}>
+          <CheckoutNavigator
+            showDropIn={true}
+            showEmbeddedComponents={true}
+            showDropBasedComponents={true}
+            showInstant={true}
+          />
+        </CardSubmittingContext.Provider>
       </AdyenCheckout>
     </View>
   );
