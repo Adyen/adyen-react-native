@@ -284,7 +284,7 @@ BaseModule                                           # Base class for all iOS mo
                             - delegates: [String: EmbeddedComponentDelegateProxy]
                             - subscribe/unsubscribe (JS lifecycle)
                             - register/unregister (native view lifecycle)
-                            - handle/update/confirm/hide (JS → native routing)
+                            - submit/handle/update/confirm/hide (JS → native routing)
                             - Shared actionHandler for all embedded views
 ```
 
@@ -339,15 +339,15 @@ BaseModule                                           # Base class for payment mo
                     │       - provideBalance/Order/PaymentMethods
                     │
                     └──► EmbeddedComponentBusModule  # Embedded component bus
-                            - consumers: Map<String, ComponentContract> (companion, keyed by reactTag)
+                            - consumers: Map<String, ComponentContract> (per module, keyed by reactTag)
                             - subscribe/unsubscribe (JS lifecycle)
                             - register/unregister (native view lifecycle)
-                            - handle/update/confirm/hide (JS → native routing)
+                            - submit/handle/update/confirm/hide (JS → native routing)
 ```
 
 ### Embedded Views (Fabric Native Components)
 
-Embedded views are rendered inline within the React tree using Fabric codegen. Unlike modal-based modules (Drop-in, Instant), they don't use `open()`/`hide()` — instead, props drive initialization and an event bus routes callbacks.
+Embedded views render inline using Fabric. Props initialize the native view instead of `open()`. In Advanced flow, `component.hide(false)` restores interaction for a retry and `component.hide(true)` ends the registration. React controls whether the view stays mounted.
 
 ![Embedded Views](./assets/Embedded%20Views.png)
 
@@ -359,7 +359,7 @@ Embedded views are rendered inline within the React tree using Fabric codegen. U
 │                                                                          │
 │  CardView.tsx                                                            │
 │    ├── ref → findNodeHandle() → reactTag                                 │
-│    ├── subscribe(reactTag) → EmbeddedComponentBus                        │
+│    ├── subscribe(reactTag, onSubmitStarted) → EmbeddedComponentBus       │
 │    ├── ref.submit() → EmbeddedComponentBus.submit(reactTag)              │
 │    └── <NativeCardView paymentMethod={...} configuration={...} />        │
 │                                                                          │
@@ -376,13 +376,14 @@ Embedded views are rendered inline within the React tree using Fabric codegen. U
 ┌──────────────────────────────────────────────────────────────────────────┐
 │  Native Layer (per-platform)                                             │
 │                                                                          │
-│  ViewManager creates view → props set → renderComponentIfNeeded()        │
+│  Native view mounts → props set → initialize payment component           │
 │    ├── Creates Adyen SDK component                                       │
 │    ├── Registers with EmbeddedComponentBusModule using reactTag key      │
-│    └── TaggedEmitter tags all outgoing events with reactTag              │
+│    └── Tags embedded events with reactTag as viewId                      │
 │                                                                          │
 │  EmbeddedComponentBusModule                                              │
 │    ├── register(key, contract) — maps reactTag → native view state       │
+│    ├── submit(key) — requests native validation and submission           │
 │    ├── handle(key, action) — routes actions from JS to correct view      │
 │    └── unregister(key) — cleanup on dispose                              │
 └──────────────────────────────────────────────────────────────────────────┘
@@ -398,6 +399,17 @@ Each embedded view instance uses its **reactTag** (view ID) as the bus registrat
 
 Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`.
 
+JS listener subscriptions and native registrations have separate lifetimes. Resubscribing does not dispose a mounted component. On unmount, the bus waits for both the last subscription and the last native registration to go away before cleaning up.
+
+#### Embedded submission
+
+`CardViewHandle.submit()` routes through `EmbeddedComponentBus.submit(viewId)`. The JS wrapper suppresses rapid repeat taps per view. A validation failure does not start a payment. Once the native component accepts a submission, `didStartSubmitCallback` carries only `{ viewId }`. `useSubscriptionManager` blocks further external submissions for that view and calls its `onSubmitStarted()` prop. A recoverable `hide(false)` or unmount clears the block.
+
+- **Android:** Both embedded callbacks call `MessageBus.onSubmitStarted()`. The Advanced callback then forwards payment data. The Sessions callback returns `false` so the native SDK performs the payment.
+- **iOS:** The per-view `PaymentComponentDelegate` proxy sends the notification after encryption, not from the card-specific BIN delegate. It forwards payment data and failures to the session delegate captured at registration, or emits Advanced flow events if there is no session.
+
+`didStartSubmitCallback` signals submission, not a button press or a successful payment. Only Advanced flow sends `didSubmitCallback` to the merchant. Sessions completion and failure use the session helper.
+
 #### Android Embedded View Classes
 
 ```
@@ -407,7 +419,7 @@ SimpleViewManager<DynamicComponentView> (React Native)
     │       - delegate: CardViewManagerDelegate       (codegen)
     │       - viewStates: Map<View, CardViewState>    (per-view state)
     │       - createViewInstance() → DynamicComponentView
-    │       - onAfterUpdateTransaction() → state.renderComponentIfNeeded()
+    │       - onAfterUpdateTransaction() → state.renderView(view)
     │       - onDropViewInstance() → state.dispose()
     │       - setPaymentMethod/setConfiguration (prop setters)
     │
@@ -420,12 +432,13 @@ CardViewState                                        # Per-view state holder
     - configuration, paymentMethod (props from JS)
     - viewId (reactTag)
     - cardComponentManager: CardComponentManager
-    - renderComponentIfNeeded(view) — creates component, registers with bus
+    - renderView(view) — creates component, registers with bus
     - dispose(view) — unregisters, clears state
     - onSubmit/onStopLoading/onAction/onAddressLookup* — delegates to cardComponentManager
 
 CardComponentManager                                 # Creates and manages CardComponent
     - createComponent(config, paymentMethod) → CardComponent
+    - submit()/stopLoading()
     - handleAction(action)
     - setAddressLookupResult/updateAddressLookupOptions
 
@@ -436,6 +449,7 @@ DynamicComponentView : FrameLayout                   # Auto-resizing container
     - onDispose() — stops polling, clears children
 
 ComponentContract                                    # Interface for bus → view communication
+    - onSubmit()/onStopLoading()
     - onAction(action)
     - onAddressLookupResult(result)
     - onAddressLookupOptions(options)
@@ -461,10 +475,10 @@ RCTViewComponentView (Fabric)
 CardComponentViewProxy : UIStackView                 # Component lifecycle manager
     - paymentMethod, configuration (parsed NSDictionary)
     - viewId (reactTag from parent ADYCardView)
-    - isViewSet: Bool
-    - renderComponentIfNeeded() — creates component, registers with bus
-    - createComponent() → CardComponent
-    - embedComponentView() — VC containment + scroll disable
+    - hasComponent: Bool
+    - initializeComponentIfNeeded() — creates component, registers with bus
+    - createCardComponent() → CardComponent
+    - loadComponentView()/attachChildViewControllerIfNeeded() — VC containment + scroll disable
     - dispose() — unregisters, tears down VC hierarchy
     - reportContentHeight() → delegate.onLayoutChange
 
@@ -473,7 +487,7 @@ EmbeddedComponentBusModule : BaseAddressModule       # Singleton bus (shared ins
     - register(viewId:) → EmbeddedComponentDelegateProxy
     - unregister(viewId:)
     - subscribe/unsubscribe (JS lifecycle)
-    - handle/update/confirm/hide (JS → native routing)
+    - submit/handle/update/confirm/hide (JS → native routing)
     - Shared actionHandler for all embedded views
 
 EmbeddedComponentDelegateProxy : NSObject            # Per-view delegate that tags events
@@ -700,4 +714,3 @@ override fun getConstants(): MutableMap<String, Any> =
 | ---------------- | ---------------- | ------------------------------------ |
 | `onLayoutChange` | `CardView`       | Embedded view size changed (w × h)   |
 | `onButtonPress`  | `PlatformPayView`| Pay button tapped                    |
-
