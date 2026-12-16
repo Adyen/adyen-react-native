@@ -19,8 +19,8 @@ export interface CardViewProps {
   /** PaymentMethod object. If not provided, the first available payment method will be used. */
   paymentMethod?: PaymentMethod;
   /**
-   * Indicates whether the native card component submit button should be displayed.
-   * Disable it when submitting the component through an external button.
+   * Show the native submit button when the card form initializes. Set to false for an external button.
+   * Changes after initialization require remounting CardView, which clears entered card details.
    * @default true
    */
   showSubmitButton?: boolean;

@@ -57,7 +57,9 @@
 
 #### External CardView submission
 
-Pass `showSubmitButton={false}` to `<CardView />` and use a `CardViewHandle` ref when your checkout owns the primary submit button:
+`CardView` shows the native submit button by default. On both iOS and Android, the form reads `showSubmitButton` **only when it initializes**. Changing the prop later has no effect. To switch button modes, remount `CardView` with a different React `key`. This clears any card details the shopper has entered.
+
+To use your own submit button, pass `showSubmitButton={false}` to `<CardView />` and use a `CardViewHandle` ref:
 
 ```tsx
 import { useRef } from 'react';
