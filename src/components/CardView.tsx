@@ -2,6 +2,7 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -24,6 +25,7 @@ export interface CardViewProps {
    * @default true
    */
   showSubmitButton?: boolean;
+  onSubmitStarted?: () => void;
 }
 
 /** Imperative controls exposed by {@link CardView}. */
@@ -45,11 +47,18 @@ const styles = StyleSheet.create({
  * Automatically serializes PaymentMethod and Configuration objects to JSON strings.
  */
 export const CardView = React.forwardRef<CardViewHandle, CardViewProps>(
-  function CardViewComponent({ paymentMethod, showSubmitButton }, ref) {
+  function CardViewComponent(
+    { paymentMethod, showSubmitButton, onSubmitStarted },
+    ref
+  ) {
     const { config, paymentMethods } = useAdyenCheckout();
     const { subscribe, unsubscribe } = useComponent();
     const nativeRef = useRef(null);
     const subscribedKey = useRef<string | null>(null);
+    const submitStarted = useRef(onSubmitStarted);
+    useLayoutEffect(() => {
+      submitStarted.current = onSubmitStarted;
+    }, [onSubmitStarted]);
 
     const [size, setSize] = useState<LayoutChangeEvent>();
 
@@ -96,18 +105,20 @@ export const CardView = React.forwardRef<CardViewHandle, CardViewProps>(
       []
     );
 
+    const hasPaymentMethod = !!_paymentMethod;
     useEffect(() => {
+      if (!hasPaymentMethod) return;
       const tag = findNodeHandle(nativeRef.current);
       if (tag == null) return;
 
       const key = String(tag);
       subscribedKey.current = key;
-      subscribe(key);
+      subscribe(key, () => submitStarted.current?.());
       return () => {
         subscribedKey.current = null;
         unsubscribe(key);
       };
-    }, [_paymentMethod, subscribe, unsubscribe]);
+    }, [hasPaymentMethod, subscribe, unsubscribe]);
 
     useEffect(() => {
       if (!_paymentMethod) {

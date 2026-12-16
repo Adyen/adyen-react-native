@@ -66,14 +66,22 @@ import { useRef } from 'react';
 import { Button } from 'react-native';
 import { CardView, type CardViewHandle } from '@adyen/react-native';
 
-function CheckoutCard() {
+function CheckoutCard({ submitting, onSubmitStarted }: {
+  submitting: boolean;
+  onSubmitStarted: () => void;
+}) {
   const cardViewRef = useRef<CardViewHandle>(null);
 
   return (
     <>
-      <CardView ref={cardViewRef} showSubmitButton={false} />
+      <CardView
+        ref={cardViewRef}
+        showSubmitButton={false}
+        onSubmitStarted={onSubmitStarted}
+      />
       <Button
-        title="Pay"
+        title={submitting ? 'Processing…' : 'Pay'}
+        disabled={submitting}
         onPress={() => cardViewRef.current?.submit()}
       />
     </>
@@ -81,12 +89,12 @@ function CheckoutCard() {
 }
 ```
 
-Calling `submit()` validates the card form. If the form is valid, what happens next depends on your `AdyenCheckout` flow:
+`onSubmitStarted()` fires in both flows when the native component starts submitting a valid payment, not when the shopper taps Pay. It receives no payment data. On iOS it runs after card encryption. If validation fails, the form displays field errors and does not call `onSubmitStarted`. Use this callback to set `submitting` to `true` and keep the button disabled through additional actions.
 
 - **Advanced flow:** `onSubmit` receives the payment data and the component for this card form. Send the payment data to your server. If the request fails and the shopper can retry, call `component.hide(false)` to restore interaction with the form.
 - **Sessions flow:** The native SDK submits the payment without calling `onSubmit`. Use `onComplete` to handle the session result and `onError` to handle errors.
 
-Your app controls the external button's loading state. In Advanced flow, disable it in `onSubmit` and keep it disabled through any additional actions. Re-enable it if the shopper can retry. Don't disable it just because the shopper pressed Pay: if validation fails, the form shows field errors without calling `onSubmit`. Sessions flow doesn't expose a callback when submission starts.
+Reset `submitting` when the attempt ends or the shopper can retry.
 
 ### 3D Secure 2
 

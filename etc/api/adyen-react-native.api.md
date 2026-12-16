@@ -374,6 +374,8 @@ export interface CardViewHandle {
 
 // @public (undocumented)
 export interface CardViewProps {
+    // (undocumented)
+    onSubmitStarted?: () => void;
     paymentMethod?: PaymentMethod;
     showSubmitButton?: boolean;
 }
@@ -453,7 +455,9 @@ enum Event_2 {
     onRequestOrder = "didRequestOrderCallback",
     onSessionComplete = "didSessionCompleteCallback",
     onSessionError = "didSessionErrorCallback",
-    onSubmit = "didSubmitCallback"
+    onSubmit = "didSubmitCallback",
+    // (undocumented)
+    onSubmitStarted = "didStartSubmitCallback"
 }
 export { Event_2 as Event }
 

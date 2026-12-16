@@ -168,6 +168,20 @@ describe('startEventListeners', () => {
   // viewId filtering
   // -------------------------------------------------------------------------
 
+  test('notifies only the submitting view without passing payment data', () => {
+    const refs = createRefs();
+    const first = jest.fn();
+    const second = jest.fn();
+    const component = createComponent([Event.onSubmitStarted]);
+    startEventListeners(component, refs, 'first', first);
+    startEventListeners(component, refs, 'second', second);
+    fire(Event.onSubmitStarted, { viewId: 'second' });
+    expect(Event.onSubmitStarted).toBe('didStartSubmitCallback');
+    expect(first).not.toHaveBeenCalled();
+    expect(second.mock.calls).toEqual([[]]);
+    expect(refs.onSubmit.current).not.toHaveBeenCalled();
+  });
+
   test('filters out events whose viewId does not match', () => {
     const refs = createRefs();
     startEventListeners(createComponent([Event.onError]), refs, 'view-1');

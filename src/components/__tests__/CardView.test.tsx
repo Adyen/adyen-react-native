@@ -3,7 +3,7 @@ import { render } from '@testing-library/react-native';
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { CardView, type CardViewHandle } from '../CardView';
 
-const mockSubscribe = jest.fn();
+const mockSubscribe = jest.fn<(id: string, started: () => void) => void>();
 const mockUnsubscribe = jest.fn();
 const mockSubmit = jest.fn();
 let mockPaymentMethods:
@@ -66,6 +66,23 @@ describe('CardView', () => {
 
     ref.current?.submit();
     expect(mockSubmit).toHaveBeenCalledWith('42');
+  });
+
+  test('uses the latest submission callback without replacing the view subscription', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const method = { type: 'scheme', name: 'Card' };
+    const { rerender } = render(
+      <CardView paymentMethod={method} onSubmitStarted={first} />
+    );
+    rerender(
+      <CardView paymentMethod={{ ...method }} onSubmitStarted={second} />
+    );
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(mockUnsubscribe).not.toHaveBeenCalled();
+    mockSubscribe.mock.calls[0]![1]();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 
   test('passes showSubmitButton in serialized card configuration when provided', () => {
