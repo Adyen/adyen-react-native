@@ -8,21 +8,78 @@ package com.adyenreactnativesdk.component
 
 import com.adyenreactnativesdk.component.base.BaseModule
 import com.adyenreactnativesdk.react.ComponentContract
+import com.adyenreactnativesdk.util.messaging.EventName
+import com.adyenreactnativesdk.util.messaging.MessageBus
+import com.adyenreactnativesdk.util.messaging.MockEmitter
+import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class EmbeddedComponentBusModuleTest {
-  private val bus = EmbeddedComponentBusModule(null, mock())
+  private val emitter = MockEmitter()
+  private val bus = EmbeddedComponentBusModule(null, MessageBus(emitter))
   private val view = mock<ComponentContract>()
 
   @After
   fun tearDown() {
     BaseModule.currentModule = null
+    BaseModule.session = null
+  }
+
+  @Test
+  fun missingActionTargetPreservesTheReleasedCodeAndTagsTheView() {
+    bus.handle("missing", null)
+
+    val event = emitter.events.single()
+    assertEquals(EventName.ERROR, event.eventName)
+    val body = event.payload as JSONObject
+    assertEquals("missing", body.getString("viewId"))
+    assertEquals("noConsumer", body.getString("errorCode"))
+  }
+
+  @Test
+  fun invalidActionReportsTheRegisteredView() {
+    bus.register("card", view)
+    bus.handle("card", null)
+
+    val event = emitter.events.single()
+    assertEquals(EventName.ERROR, event.eventName)
+    assertEquals("card", (event.payload as JSONObject).getString("viewId"))
+    verifyNoInteractions(view)
+  }
+
+  @Test
+  fun sessionCommandErrorsStillReachTheSessionHandler() {
+    BaseModule.session = mock()
+    bus.handle("missing", null)
+
+    assertEquals(EventName.SESSION_ERROR, emitter.errors.single().eventName)
+    assertTrue(emitter.events.isEmpty())
+  }
+
+  @Test
+  fun lateAddressRepliesDoNotFailTheActiveSession() {
+    BaseModule.session = mock()
+    bus.register("active", mock())
+    bus.register("removed", view)
+    bus.unregister("removed")
+    bus.update("removed", null)
+    bus.confirm("removed", false, null)
+
+    assertTrue(emitter.errors.isEmpty())
+    assertTrue(emitter.events.isEmpty())
+    verifyNoInteractions(view)
   }
 
   @Test

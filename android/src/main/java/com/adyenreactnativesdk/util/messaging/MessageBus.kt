@@ -14,10 +14,17 @@ import com.adyenreactnativesdk.util.messaging.dropin.RemoveStoredPaymentMessenge
 import com.adyenreactnativesdk.util.messaging.dropin.RemoveStoredPaymentMessengerImpl
 
 class MessageBus(
-  emitter: Emitter,
+  private val emitter: Emitter,
 ) : SessionMessenger by SessionMessengerImpl(emitter),
   AdvancedMessenger by AdvancedMessengerImpl(emitter),
   PartialPaymentMessenger by PartialPaymentMessengerImpl(emitter),
   RemoveStoredPaymentMessenger by RemoveStoredPaymentMessengerImpl(emitter),
   CardMessenger by CardMessengerImpl(emitter),
-  AddressLookupCallback by AddressLookupMessengerImpl(emitter)
+  AddressLookupCallback by AddressLookupMessengerImpl(emitter) {
+  internal fun onViewException(
+    viewId: String,
+    error: Exception,
+  ) {
+    TaggedEmitter(emitter, viewId).sendError(EventName.ERROR, error)
+  }
+}

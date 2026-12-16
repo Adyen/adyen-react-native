@@ -398,6 +398,8 @@ Events are tagged with the reactTag and filtered on the JS side by `startEventLi
 
 Native view registration and JS event subscription have separate lifetimes. Replacing a listener must not unregister a mounted view or discard its pending address lookup. During unmount, the bus waits for both the last native view and the last JS subscription to go away before cleaning up, regardless of teardown order.
 
+Commands and asynchronous replies have different routing rules. A `handle` command without a registered view reports `noConsumer` on Android or `componentNotRegistered` on iOS. Advanced flow errors include the originating `viewId`; Sessions errors use the session handler. Late `update` and `confirm` replies for a disposed view are ignored in both flows.
+
 #### Android Embedded View Classes
 
 ```

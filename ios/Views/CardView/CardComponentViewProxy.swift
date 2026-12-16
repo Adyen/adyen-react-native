@@ -127,7 +127,7 @@ public final class CardComponentViewProxy: UIStackView {
             attachChildViewControllerIfNeeded()
         } catch {
             self.hasComponent = false
-            componentBus.sendError(error: error)
+            componentBus.registrationFailed(proxy, error: error)
             return
         }
     }

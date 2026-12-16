@@ -12,7 +12,7 @@ import org.json.JSONObject
  * from multiple simultaneous embedded components.
  */
 class TaggedEmitter(
-  private val delegate: MessageBusEmitter,
+  private val delegate: Emitter,
   val viewId: String,
 ) : Emitter {
   override fun sendEvent(
