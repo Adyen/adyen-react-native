@@ -41,6 +41,38 @@ final class ThreadingSafetyTests: XCTestCase {
         XCTAssertNil(BaseModule.currentPresenter)
     }
 
+    @MainActor
+    func test_embeddedResubscription_preservesTheMountedViewAndItsCheckout() {
+        let bus = EmbeddedComponentBusModule()
+        BaseModule.currentModule = bus
+        _ = bus.register(viewId: "card")
+        var received = false
+        bus.storeLookupHandler(for: "card") { _ in received = true }
+        bus.subscribe("card")
+        bus.unsubscribe("card")
+        bus.subscribe("card")
+        bus.update("card", results: [])
+
+        XCTAssertTrue(received)
+        XCTAssertTrue(BaseModule.currentModule === bus)
+        bus.unsubscribe("card")
+        XCTAssertTrue(BaseModule.currentModule === bus)
+        bus.unregister(viewId: "card")
+        XCTAssertNil(BaseModule.currentModule)
+    }
+
+    @MainActor
+    func test_embeddedDisposal_waitsForLastSubscription() {
+        let bus = EmbeddedComponentBusModule()
+        BaseModule.currentModule = bus
+        _ = bus.register(viewId: "card")
+        bus.subscribe("card")
+        bus.unregister(viewId: "card")
+        XCTAssertTrue(BaseModule.currentModule === bus)
+        bus.unsubscribe("card")
+        XCTAssertNil(BaseModule.currentModule)
+    }
+
     func test_embeddedComponentBusUnsubscribe_fromBackgroundThread_dismissesPresenterOnMainThread() {
         // GIVEN an EmbeddedComponentBusModule with a subscribed, presented view
         let expectation = expectation(description: "Presenter should be dismissed")
