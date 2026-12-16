@@ -10,6 +10,7 @@ class ComponentAdvancedCallback<T : PaymentComponentState<*>>(
   private val messageBus: MessageBus,
 ) : ComponentCallback<T> {
   override fun onSubmit(state: T) {
+    messageBus.onSubmitStarted()
     messageBus.onSubmit(state, null)
   }
 

@@ -6,21 +6,30 @@
 
 package com.adyenreactnativesdk.component
 
+import com.adyen.checkout.components.core.PaymentComponentState
 import com.adyenreactnativesdk.component.base.BaseModule
 import com.adyenreactnativesdk.react.ComponentContract
+import com.adyenreactnativesdk.react.base.ComponentAdvancedCallback
+import com.adyenreactnativesdk.react.base.ComponentSessionCallback
 import com.adyenreactnativesdk.util.messaging.EventName
+import com.adyenreactnativesdk.util.messaging.MessageBus
 import com.adyenreactnativesdk.util.messaging.MessageBusEmitter
+import com.adyenreactnativesdk.util.messaging.TaggedEmitter
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 
 class EmbeddedComponentBusModuleTest {
   private val emitter = mock(MessageBusEmitter::class.java)
@@ -30,6 +39,37 @@ class EmbeddedComponentBusModuleTest {
   @After
   fun tearDown() {
     BaseModule.currentModule = null
+  }
+
+  @Test
+  fun advancedSubmitSignalsStartBeforeForwardingPaymentData() {
+    val bus = mock(MessageBus::class.java)
+    val state = mock(PaymentComponentState::class.java)
+    val callback = ComponentAdvancedCallback<PaymentComponentState<*>>(bus)
+
+    callback.onSubmit(state)
+
+    inOrder(bus) {
+      verify(bus).onSubmitStarted()
+      verify(bus).onSubmit(state, null)
+    }
+  }
+
+  @Test
+  fun sessionSubmitSignalsOnlyTheViewIdWithoutTakingOverPayment() {
+    val bus = MessageBus(TaggedEmitter(emitter, VIEW_ID))
+    val callback = ComponentSessionCallback<PaymentComponentState<*>>(bus) {}
+
+    assertFalse(callback.onSubmit(mock(PaymentComponentState::class.java)))
+
+    val event = argumentCaptor<EventName>()
+    val body = argumentCaptor<JSONObject>()
+    verify(emitter).sendEvent(event.capture(), body.capture())
+    verifyNoMoreInteractions(emitter)
+    assertEquals("didStartSubmitCallback", event.firstValue.value)
+    assertTrue(sut.supportedEvents().contains(event.firstValue.value))
+    assertEquals(1, body.firstValue.length())
+    assertEquals(VIEW_ID, body.firstValue.getString("viewId"))
   }
 
   @Test

@@ -8,6 +8,7 @@ enum class EventName(
   ADDITIONAL_DETAILS("didProvideCallback"),
   ERROR("didFailCallback"),
   SESSION_ERROR("didSessionErrorCallback"),
+  SUBMIT_STARTED("didStartSubmitCallback"),
   SUBMIT("didSubmitCallback"),
   UPDATE_ADDRESS("didUpdateAddressCallback"),
   CONFIRM_ADDRESS("didConfirmAddressCallback"),

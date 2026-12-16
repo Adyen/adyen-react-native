@@ -11,6 +11,11 @@ class ComponentSessionCallback<T : PaymentComponentState<*>>(
   private val messageBus: MessageBus,
   private val onActionCallback: (Action) -> Unit,
 ) : SessionComponentCallback<T> {
+  override fun onSubmit(state: T): Boolean {
+    messageBus.onSubmitStarted()
+    return false
+  }
+
   override fun onAction(action: Action) {
     onActionCallback(action)
   }
