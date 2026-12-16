@@ -30,7 +30,10 @@ class CardViewState(
     context.currentActivity as? FragmentActivity
       ?: throw IllegalStateException("CardView requires a FragmentActivity")
   private var componentManager: CardComponentManager? = null
-  private val componentBus = requireNotNull(context.getNativeModule(EmbeddedComponentBusModule::class.java))
+  private val componentBus =
+    checkNotNull(context.getNativeModule(EmbeddedComponentBusModule::class.java)) {
+      "CardView requires AdyenComponentBus. Check that AdyenPaymentPackage is registered with React Native."
+    }
 
   fun renderView(dynamicComponentView: DynamicComponentView) {
     val paymentMethodJson = paymentMethod ?: return
