@@ -6,7 +6,7 @@ import React, {
   useState,
   useMemo,
 } from 'react';
-import { ErrorCode } from '../core';
+import { ErrorCode, ResultCode } from '../core';
 import type {
   AdyenActionComponent,
   AdyenComponent,
@@ -24,6 +24,8 @@ import {
 } from '../hooks/useAdyenCheckout';
 import { getWrapper } from '../modules/base/getWrapper';
 import { SessionHelper } from '../modules/session/SessionHelperModule';
+import { EmbeddedComponentBus } from '../modules/embedded/EmbeddedComponentBus';
+import { EmbeddedComponentProxy } from '../modules/embedded/EmbeddedComponentProxy';
 import type { SessionContext } from '../modules/session/types';
 import { checkConfiguration } from './utils/checkConfiguration';
 import { checkPaymentMethodsResponse } from './utils/checkPaymentMethodsResponse';
@@ -81,6 +83,12 @@ export type AdyenCheckoutProps = {
   /** Inner components */
   children: ReactNode;
 };
+
+function sessionComponent(viewId?: string): AdyenComponent {
+  return viewId
+    ? new EmbeddedComponentProxy(EmbeddedComponentBus, viewId)
+    : SessionHelper;
+}
 
 export const AdyenCheckout: React.FC<AdyenCheckoutProps> = ({
   config,
@@ -144,10 +152,25 @@ export const AdyenCheckout: React.FC<AdyenCheckoutProps> = ({
   }, [onAdditionalDetails]);
 
   useEffect(() => {
-    const completeHandler = (result: any) =>
-      onCompleteRef.current?.(result, SessionHelper);
-    const errorHandler = (error: any) =>
-      onErrorRef.current?.(error, SessionHelper);
+    const completeHandler = ({
+      viewId,
+      ...result
+    }: SessionsResult & { viewId?: string }) => {
+      const failed = [
+        ResultCode.refused,
+        ResultCode.cancelled,
+        ResultCode.error,
+      ].includes(result.resultCode);
+      onCompleteRef.current?.(
+        result,
+        failed ? sessionComponent(viewId) : SessionHelper
+      );
+    };
+    const errorHandler = ({
+      viewId,
+      ...error
+    }: AdyenError & { viewId?: string }) =>
+      onErrorRef.current?.(error, sessionComponent(viewId));
 
     SessionHelper.assignCompletionHandler(completeHandler);
     SessionHelper.assignErrorHandler(errorHandler);

@@ -7,13 +7,16 @@
 package com.adyenreactnativesdk.component
 
 import com.adyen.checkout.components.core.PaymentComponentState
+import com.adyen.checkout.sessions.core.SessionPaymentResult
 import com.adyenreactnativesdk.component.base.BaseModule
 import com.adyenreactnativesdk.react.ComponentContract
 import com.adyenreactnativesdk.react.base.ComponentAdvancedCallback
+import com.adyenreactnativesdk.react.base.ComponentSessionCallback
 import com.adyenreactnativesdk.react.base.PaymentAttempt
 import com.adyenreactnativesdk.util.messaging.EventName
 import com.adyenreactnativesdk.util.messaging.MessageBus
 import com.adyenreactnativesdk.util.messaging.MockEmitter
+import com.adyenreactnativesdk.util.messaging.TaggedEmitter
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,6 +43,34 @@ class EmbeddedComponentBusModuleTest {
   fun tearDown() {
     BaseModule.currentModule = null
     BaseModule.session = null
+  }
+
+  @Test
+  fun sessionSubmissionStaysNativeAndTagsTheOutcomeForMerchantRetry() {
+    val attempt = PaymentAttempt()
+    val messages = MessageBus(TaggedEmitter(emitter, "card"))
+    val callback = ComponentSessionCallback<PaymentComponentState<*>>(messages, attempt) {}
+    val state = mock<PaymentComponentState<*>>()
+
+    assertFalse(callback.onSubmit(state))
+    assertFalse(attempt.tryStart())
+    assertTrue(emitter.events.isEmpty())
+    callback.onFinished(
+      SessionPaymentResult(
+        sessionId = "session",
+        sessionData = "data",
+        sessionResult = "result",
+        resultCode = "Refused",
+        order = null,
+      ),
+    )
+
+    val event = emitter.events.single()
+    assertEquals(EventName.COMPLETE_SESSION, event.eventName)
+    assertEquals("card", (event.payload as JSONObject).getString("viewId"))
+    assertTrue(attempt.retry())
+    assertFalse(callback.onSubmit(state))
+    assertFalse(attempt.tryStart())
   }
 
   @Test

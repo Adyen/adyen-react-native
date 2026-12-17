@@ -81,6 +81,34 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
         XCTAssertEqual(mockEmitter.eventCount(named: EventName.submit.rawValue), 0)
     }
 
+    @MainActor
+    func test_sessionAction_routesToOriginalViewWithoutTakingOverPayments() {
+        let previous = EmbeddedComponentBusModule.shared
+        defer { EmbeddedComponentBusModule.shared = previous }
+        let bus = EmbeddedComponentBusModule()
+        bus.emitterOverride = mockEmitter
+        let session = SessionHelperModule()
+        let card = MockPaymentComponent()
+        let other = MockPaymentComponent()
+        let proxy = bus.register(viewId: "card")
+        proxy.paymentComponent = card
+        bus.register(viewId: "other").paymentComponent = other
+        var retries = 0
+        proxy.onRetry = { retries += 1 }
+
+        session.trackSubmission(from: card)
+        XCTAssertNil(session.takeSubmittingViewId(for: MockPaymentComponent()))
+        XCTAssertEqual(session.takeSubmittingViewId(for: MockActionComponent()), "card")
+        XCTAssertNil(session.takeSubmittingViewId(for: MockActionComponent()))
+        XCTAssertTrue(mockEmitter.events.isEmpty)
+        bus.hide("card", success: false, event: [:])
+        XCTAssertEqual(retries, 1)
+
+        session.trackSubmission(from: other)
+        XCTAssertEqual(session.takeSubmittingViewId(for: other), "other")
+        XCTAssertNil(session.takeSubmittingViewId(for: MockActionComponent()))
+    }
+
     func test_didSubmit_sendsSubmitEvent() {
         // GIVEN
         let details = InstantPaymentDetails(type: .payPal)

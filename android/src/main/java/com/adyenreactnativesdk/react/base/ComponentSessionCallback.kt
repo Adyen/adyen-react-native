@@ -7,10 +7,18 @@ import com.adyen.checkout.sessions.core.SessionComponentCallback
 import com.adyen.checkout.sessions.core.SessionPaymentResult
 import com.adyenreactnativesdk.util.messaging.MessageBus
 
-class ComponentSessionCallback<T : PaymentComponentState<*>>(
+class ComponentSessionCallback<T : PaymentComponentState<*>> internal constructor(
   private val messageBus: MessageBus,
+  private val attempt: PaymentAttempt?,
   private val onActionCallback: (Action) -> Unit,
 ) : SessionComponentCallback<T> {
+  constructor(messageBus: MessageBus, onActionCallback: (Action) -> Unit) : this(messageBus, null, onActionCallback)
+
+  override fun onSubmit(state: T): Boolean {
+    attempt?.tryStart()
+    return false
+  }
+
   override fun onAction(action: Action) {
     onActionCallback(action)
   }

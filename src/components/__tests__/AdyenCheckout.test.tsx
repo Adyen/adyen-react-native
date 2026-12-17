@@ -3,6 +3,8 @@ import { describe, expect, test, jest, beforeEach } from '@jest/globals';
 import { render, waitFor, fireEvent } from '@testing-library/react-native';
 import { AdyenCheckout } from '../AdyenCheckout';
 import { useAdyenCheckout } from '../../hooks/useAdyenCheckout';
+import { SessionHelper } from '../../modules/session/SessionHelperModule';
+import { EmbeddedComponentBus } from '../../modules/embedded/EmbeddedComponentBus';
 
 // Mock functions must be defined before jest.mock calls due to hoisting
 const mockOpen = jest.fn();
@@ -28,6 +30,10 @@ jest.mock('../../modules/base/getWrapper', () => ({
     },
     paymentMethod: undefined,
   })),
+}));
+
+jest.mock('../../modules/embedded/EmbeddedComponentBus', () => ({
+  EmbeddedComponentBus: { hide: jest.fn() },
 }));
 
 jest.mock('../../hooks/useSubscriptionManager', () => ({
@@ -93,6 +99,66 @@ describe('AdyenCheckout', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockCreateSession.mockReset();
+  });
+
+  describe('session outcomes', () => {
+    function mountCheckout() {
+      render(
+        <AdyenCheckout
+          config={mockConfig}
+          onComplete={onComplete}
+          onError={onError}
+        >
+          <View />
+        </AdyenCheckout>
+      );
+      return {
+        complete: jest.mocked(SessionHelper.assignCompletionHandler).mock
+          .calls[0]![0],
+        fail: jest.mocked(SessionHelper.assignErrorHandler).mock.calls[0]![0],
+      };
+    }
+
+    test.each(['Refused', 'Cancelled', 'Error'])(
+      'routes a merchant retry after %s to the original embedded view',
+      (resultCode) => {
+        const { complete } = mountCheckout();
+        complete({ resultCode, viewId: 'card' } as any);
+        const [result, component] = onComplete.mock.calls[0] as any;
+        expect(result).toEqual({ resultCode });
+        expect(EmbeddedComponentBus.hide).not.toHaveBeenCalled();
+        component.hide(false);
+        expect(EmbeddedComponentBus.hide).toHaveBeenCalledWith('card', false, {
+          message: '',
+        });
+        expect(SessionHelper.hide).not.toHaveBeenCalled();
+      }
+    );
+
+    test('routes an embedded error to its own view', () => {
+      const { fail } = mountCheckout();
+      fail({ message: 'cancelled', viewId: 'other' } as any);
+      const [error, component] = onError.mock.calls[0] as any;
+      expect(error).toEqual({ message: 'cancelled' });
+      component.hide(false);
+      expect(EmbeddedComponentBus.hide).toHaveBeenCalledWith('other', false, {
+        message: '',
+      });
+    });
+
+    test('preserves the session handler for untagged and terminal results', () => {
+      const { complete, fail } = mountCheckout();
+      complete({ resultCode: 'Refused' } as any);
+      complete({ resultCode: 'Authorised', viewId: 'card' } as any);
+      complete({ resultCode: 'Pending', viewId: 'card' } as any);
+      fail({ message: 'session expired' } as any);
+      for (const [, component] of [
+        ...onComplete.mock.calls,
+        ...onError.mock.calls,
+      ]) {
+        expect(component).toBe(SessionHelper);
+      }
+    });
   });
 
   describe('rendering', () => {

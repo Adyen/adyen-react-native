@@ -123,6 +123,7 @@ public final class CardComponentViewProxy: UIStackView {
                 proxy: proxy
             )
             self.cardComponent = component
+            proxy.paymentComponent = component
             proxy.onRetry = { [weak component] in component?.stopLoading() }
             loadComponentView(component)
             attachChildViewControllerIfNeeded()

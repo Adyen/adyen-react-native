@@ -404,6 +404,12 @@ Commands and asynchronous replies have different routing rules. A `handle` comma
 
 Each mounted view owns its attempt state. The first valid native submission changes `ready` to `submitting`. Additional actions and payment details belong to that same attempt. The merchant calls `component.hide(false)` to restore interaction and return to `ready` for a retry. `component.hide(true)` or disposal finishes the registration. Neither JS listener changes nor another view's retry should end an active attempt.
 
+#### Embedded Sessions outcomes
+
+The native SDK still makes the payment requests. Android observes `onSubmit` and returns `false`; the per-view `TaggedEmitter` includes `viewId` on session results and errors. iOS keeps `AdyenSession` as the payment delegate. `handlerForPayments` records the originating view and returns `nil`. The session helper uses that view for an action result because the action component can differ from the payment component. This relies on the existing one-active-flow-per-session contract.
+
+`AdyenCheckout` removes the routing tag before invoking merchant callbacks. For an embedded payment with a `Refused`, `Cancelled` or `Error` result, or a tagged component error, `component.hide(false)` resets the originating view instead of closing the whole session. No retry is automatic. A payment refusal does not establish whether the session is still usable; an expired or refused **session** requires a new checkout. Other results and untagged callbacks keep the normal `SessionHelper` behavior.
+
 #### Android Embedded View Classes
 
 ```

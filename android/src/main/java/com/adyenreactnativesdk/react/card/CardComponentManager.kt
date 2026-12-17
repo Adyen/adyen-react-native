@@ -76,7 +76,7 @@ class CardComponentManager(
       checkoutSession = session,
       paymentMethod = paymentMethod,
       checkoutConfiguration = configuration,
-      componentCallback = ComponentSessionCallback(messageBus, ::handleAction),
+      componentCallback = ComponentSessionCallback(messageBus, attempt, ::handleAction),
       key = UUID.randomUUID().toString(),
     )
 

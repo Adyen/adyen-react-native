@@ -16,6 +16,8 @@ protocol SessionErrorDelegate: AnyObject {
 @objc(SessionHelper)
 package final class SessionHelperModule: BaseModule, SessionErrorDelegate {
 
+    private var submittingViewId: String?
+
     override package func supportedEvents() -> [String]! {
         EventName.sessionEvents.map(\.rawValue)
     }
@@ -57,6 +59,7 @@ package final class SessionHelperModule: BaseModule, SessionErrorDelegate {
             AdyenSession.initialize(with: config, delegate: self, presentationDelegate: self) { result in
                 switch result {
                 case let .success(session):
+                    self.submittingViewId = nil
                     let dto = SessionDTO(session: session)
                     resolver(dto.jsonObject)
                     BaseModule.session = session
@@ -69,6 +72,7 @@ package final class SessionHelperModule: BaseModule, SessionErrorDelegate {
     }
 
     private enum Key {
+        static let viewId = "viewId"
         static let sessionId = "sessionId"
         static let sessionData = "sessionData"
     }
@@ -77,19 +81,57 @@ package final class SessionHelperModule: BaseModule, SessionErrorDelegate {
         let errorToSend = checkErrorType(error)
         sendEvent(withName: EventName.failSession.rawValue, body: errorToSend.jsonObject)
     }
+
+    func trackSubmission(from component: PaymentComponent) {
+        let proxy = EmbeddedComponentBusModule.shared?.proxy(for: component)
+        submittingViewId = proxy?.viewId
+        _ = proxy?.startAttempt()
+    }
+
+    func takeSubmittingViewId(for component: Component) -> String? {
+        let viewId: String?
+        if let payment = component as? PaymentComponent {
+            viewId = EmbeddedComponentBusModule.shared?.proxy(for: payment)?.viewId
+        } else if component is ActionComponent {
+            viewId = submittingViewId
+        } else {
+            return nil
+        }
+        if viewId == submittingViewId {
+            submittingViewId = nil
+        }
+        return viewId
+    }
 }
 
 extension SessionHelperModule: AdyenSessionDelegate {
 
-    package func didComplete(with result: AdyenSessionResult, component _: Adyen.Component, session: AdyenSession) {
-        var dict = result.jsonObject
-        dict[Key.sessionId] = session.sessionContext.identifier
-        dict[Key.sessionData] = session.sessionContext.data
-        sendEvent(withName: EventName.completeSession.rawValue, body: dict)
+    package func handlerForPayments(in component: PaymentComponent, session: AdyenSession) -> AdyenSessionPaymentsHandler? {
+        ensureMainThread { [weak self] in
+            guard session === BaseModule.session else { return }
+            self?.trackSubmission(from: component)
+        }
+        return nil
     }
 
-    package func didFail(with error: Error, from _: Adyen.Component, session _: AdyenSession) {
-        sendError(error: error)
+    package func didComplete(with result: AdyenSessionResult, component: Adyen.Component, session: AdyenSession) {
+        ensureMainThread { [weak self] in
+            guard let self, session === BaseModule.session else { return }
+            var dict = result.jsonObject
+            dict[Key.viewId] = self.takeSubmittingViewId(for: component)
+            dict[Key.sessionId] = session.sessionContext.identifier
+            dict[Key.sessionData] = session.sessionContext.data
+            self.sendEvent(withName: EventName.completeSession.rawValue, body: dict)
+        }
+    }
+
+    package func didFail(with error: Error, from component: Adyen.Component, session: AdyenSession) {
+        ensureMainThread { [weak self] in
+            guard let self, session === BaseModule.session else { return }
+            var dict = self.checkErrorType(error).jsonObject
+            dict[Key.viewId] = self.takeSubmittingViewId(for: component)
+            self.sendEvent(withName: EventName.failSession.rawValue, body: dict)
+        }
     }
 
     package func didOpenExternalApplication(component _: Adyen.ActionComponent, session _: AdyenSession) {

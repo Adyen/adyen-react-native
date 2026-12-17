@@ -39,6 +39,10 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
 
     // MARK: - Registration
 
+    func proxy(for component: PaymentComponent) -> EmbeddedComponentDelegateProxy? {
+        delegates.values.first { $0.paymentComponent === component }
+    }
+
     func register(viewId: String) -> EmbeddedComponentDelegateProxy {
         let proxy = EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
         delegates[viewId] = proxy
