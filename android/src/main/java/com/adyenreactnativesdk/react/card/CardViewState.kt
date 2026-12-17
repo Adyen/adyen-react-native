@@ -61,6 +61,10 @@ class CardViewState(
     eventDispatcher?.dispatchEvent(event)
   }
 
+  override fun onSubmit() {
+    componentManager?.submit()
+  }
+
   override fun onPaymentResult(success: Boolean) {
     componentManager?.onPaymentResult(success)
   }

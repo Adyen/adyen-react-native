@@ -119,6 +119,18 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         XCTAssertNil(cardComponent.configuration.localizationParameters)
     }
 
+    func test_hiddenSubmitButton_keepsTheFormVisibleAndReducesHeight() {
+        let page = makePage()
+        let defaultForm = mountCardView(in: page, atY: 100, configuration: #"{"clientKey":"test_clientkey"}"#)
+        let form = mountCardView(
+            in: page,
+            atY: 100,
+            configuration: #"{"clientKey":"test_clientkey","card":{"showSubmitButton":false}}"#
+        )
+        XCTAssertGreaterThan(form.reportedHeight, 0)
+        XCTAssertLessThan(form.reportedHeight, defaultForm.reportedHeight)
+    }
+
     // MARK: - Helpers
 
     private func makePage() -> UIViewController {

@@ -6,18 +6,41 @@
 
 package com.adyenreactnativesdk.react.base
 
-import java.util.concurrent.atomic.AtomicReference
-
 internal class PaymentAttempt {
-  private enum class State { READY, SUBMITTING, FINISHED }
+  private enum class State { READY, PREPARING, SUBMITTING, FINISHED }
 
-  private val state = AtomicReference(State.READY)
+  private var state = State.READY
+  private var inputValid = false
 
-  fun tryStart(): Boolean = state.compareAndSet(State.READY, State.SUBMITTING)
+  @Synchronized
+  fun updateInput(valid: Boolean) {
+    inputValid = valid
+    if (!valid && state == State.PREPARING) state = State.READY
+  }
 
-  fun retry(): Boolean = state.compareAndSet(State.SUBMITTING, State.READY)
+  @Synchronized
+  fun requestSubmit(): Boolean {
+    if (state != State.READY) return false
+    if (inputValid) state = State.PREPARING
+    return true
+  }
 
+  @Synchronized
+  fun tryStart(): Boolean {
+    if (state != State.READY && state != State.PREPARING) return false
+    state = State.SUBMITTING
+    return true
+  }
+
+  @Synchronized
+  fun retry(): Boolean {
+    if (state != State.SUBMITTING && state != State.PREPARING) return false
+    state = State.READY
+    return true
+  }
+
+  @Synchronized
   fun finish() {
-    state.set(State.FINISHED)
+    state = State.FINISHED
   }
 }

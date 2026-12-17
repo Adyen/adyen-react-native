@@ -283,7 +283,7 @@ BaseModule                                           # Base class for all iOS mo
                             - delegates: [String: EmbeddedComponentDelegateProxy]
                             - subscribe/unsubscribe (JS lifecycle)
                             - register/unregister (native view lifecycle)
-                            - handle/update/confirm/hide (JS → native routing)
+                            - submit/handle/update/confirm/hide (JS → native routing)
                             - Shared actionHandler for all embedded views
 ```
 
@@ -341,7 +341,7 @@ BaseModule                                           # Base class for payment mo
                             - consumers: Map<String, ComponentContract> (per module, keyed by reactTag)
                             - subscribe/unsubscribe (JS lifecycle)
                             - register/unregister (native view lifecycle)
-                            - handle/update/confirm/hide (JS → native routing)
+                            - submit/handle/update/confirm/hide (JS → native routing)
 ```
 
 ### Embedded Views (Fabric Native Components)
@@ -374,13 +374,14 @@ Embedded views render inline using Fabric. Props initialize the native view rath
 ┌──────────────────────────────────────────────────────────────────────────┐
 │  Native Layer (per-platform)                                             │
 │                                                                          │
-│  ViewManager creates view → props set → renderComponentIfNeeded()        │
+│  Native view mounts → props set → initialize payment component           │
 │    ├── Creates Adyen SDK component                                       │
 │    ├── Registers with EmbeddedComponentBusModule using reactTag key      │
 │    └── TaggedEmitter tags all outgoing events with reactTag              │
 │                                                                          │
 │  EmbeddedComponentBusModule                                              │
 │    ├── register(key, contract) — maps reactTag → native view state       │
+│    ├── submit(key) — validate and submit the selected view               │
 │    ├── handle(key, action) — routes actions from JS to correct view      │
 │    └── unregister(key) — cleanup on dispose                              │
 └──────────────────────────────────────────────────────────────────────────┘
@@ -400,9 +401,15 @@ Native view registration and JS event subscription have separate lifetimes. Repl
 
 Commands and asynchronous replies have different routing rules. A `handle` command without a registered view reports `noConsumer` on Android or `componentNotRegistered` on iOS. Advanced flow errors include the originating `viewId`; Sessions errors use the session handler. Late `update` and `confirm` replies for a disposed view are ignored in both flows.
 
+#### External submission
+
+The native card form reads `showSubmitButton` at initialization (default `true`). The `submit(viewId)` command runs on the UI thread. Invalid input triggers native field validation without reserving an attempt. Valid input moves the attempt to `preparing` until the SDK accepts the submission. Further commands are ignored during preparation and submission.
+
+Android tracks `isInputValid` independently of SDK readiness so the SDK can wait for the public key. On iOS, `SubmittableComponent.validate()` checks the form before `submit()` starts encryption.
+
 #### Advanced payment attempts
 
-Each mounted view owns its attempt state. The first valid native submission changes `ready` to `submitting`. Additional actions and payment details belong to that same attempt. The merchant calls `component.hide(false)` to restore interaction and return to `ready` for a retry. `component.hide(true)` or disposal finishes the registration. Neither JS listener changes nor another view's retry should end an active attempt.
+Each mounted view owns its attempt state. The first accepted native submission changes `ready` or `preparing` to `submitting`. Additional actions and payment details belong to that same attempt. The merchant calls `component.hide(false)` to restore interaction and return to `ready` for a retry. `component.hide(true)` or disposal finishes the registration. Neither JS listener changes nor another view's retry should end an active attempt.
 
 #### Embedded Sessions outcomes
 
@@ -434,7 +441,7 @@ CardViewState                                        # Per-view state holder
     - cardComponentManager: CardComponentManager
     - renderView(view) — creates component, registers with bus
     - dispose(view) — unregisters, clears state
-    - onPaymentResult/onAction/onAddressLookup* — delegates to cardComponentManager
+    - onSubmit/onPaymentResult/onAction/onAddressLookup* — delegates to cardComponentManager
 
 CardComponentManager                                 # Creates and manages CardComponent
     - createComponent(config, paymentMethod) → CardComponent
@@ -449,6 +456,7 @@ DynamicComponentView : FrameLayout                   # Auto-resizing container
     - onDispose() — stops polling, clears children
 
 ComponentContract                                    # Interface for bus → view communication
+    - onSubmit()
     - onPaymentResult(success)
     - onAction(action)
     - onAddressLookupResult(result)
@@ -475,10 +483,10 @@ RCTViewComponentView (Fabric)
 CardComponentViewProxy : UIStackView                 # Component lifecycle manager
     - paymentMethod, configuration (parsed NSDictionary)
     - viewId (reactTag from parent ADYCardView)
-    - isViewSet: Bool
-    - renderComponentIfNeeded() — creates component, registers with bus
-    - createComponent() → CardComponent
-    - embedComponentView() — VC containment + scroll disable
+    - hasComponent: Bool
+    - initializeComponentIfNeeded() — creates component, registers with bus
+    - createCardComponent() → CardComponent
+    - loadComponentView()/attachChildViewControllerIfNeeded() — VC containment + scroll disable
     - dispose() — unregisters, tears down VC hierarchy
     - reportContentHeight() → delegate.onLayoutChange
 
@@ -487,7 +495,7 @@ EmbeddedComponentBusModule : BaseAddressModule       # Singleton bus (shared ins
     - register(viewId:) → EmbeddedComponentDelegateProxy
     - unregister(viewId:)
     - subscribe/unsubscribe (JS lifecycle)
-    - handle/update/confirm/hide (JS → native routing)
+    - submit/handle/update/confirm/hide (JS → native routing)
     - Shared actionHandler for all embedded views
 
 EmbeddedComponentDelegateProxy : NSObject            # Per-view delegate that tags events

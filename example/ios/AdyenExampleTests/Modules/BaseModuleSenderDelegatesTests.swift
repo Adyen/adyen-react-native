@@ -79,6 +79,16 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
         XCTAssertTrue(restored)
         XCTAssertEqual(mockEmitter.eventCount(named: EventName.fail.rawValue), 1)
         XCTAssertEqual(mockEmitter.eventCount(named: EventName.submit.rawValue), 0)
+
+        let card = MockPaymentComponent()
+        card.valid = true
+        proxy.paymentComponent = card
+        bus.submit("card")
+        restored = false
+        proxy.didFail(with: NSError(domain: "test", code: 2), from: card)
+        XCTAssertTrue(restored)
+        bus.submit("card")
+        XCTAssertEqual(card.submissions, 2)
     }
 
     @MainActor
@@ -107,6 +117,35 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
         session.trackSubmission(from: other)
         XCTAssertEqual(session.takeSubmittingViewId(for: other), "other")
         XCTAssertNil(session.takeSubmittingViewId(for: MockActionComponent()))
+    }
+
+    @MainActor
+    func test_externalSubmit_reservesValidAttemptUntilRetry() {
+        let previous = EmbeddedComponentBusModule.shared
+        defer { EmbeddedComponentBusModule.shared = previous }
+        let bus = EmbeddedComponentBusModule()
+        bus.emitterOverride = mockEmitter
+        let card = MockPaymentComponent()
+        let proxy = bus.register(viewId: "card")
+        proxy.paymentComponent = card
+        bus.submit("card")
+        XCTAssertEqual(card.submissions, 0)
+
+        card.valid = true
+        bus.submit("card")
+        bus.submit("card")
+        XCTAssertEqual(card.submissions, 1)
+        XCTAssertTrue(proxy.startAttempt())
+        bus.submit("card")
+        XCTAssertEqual(card.submissions, 1)
+
+        bus.hide("card", success: false, event: [:])
+        bus.submit("card")
+        XCTAssertEqual(card.submissions, 2)
+        bus.unregister(viewId: "card")
+        bus.submit("card")
+        let error = mockEmitter.lastEvent(named: EventName.fail.rawValue)?.body as? [String: Any]
+        XCTAssertEqual(error?["viewId"] as? String, "card")
     }
 
     func test_didSubmit_sendsSubmitEvent() {
@@ -252,7 +291,12 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
 
 // MARK: - Mock Components
 
-private final class MockPaymentComponent: PaymentComponent {
+private final class MockPaymentComponent: SubmittableComponent {
+    var valid = false
+    var submissions = 0
+    func validate() -> Bool { valid }
+    func submit() { submissions += 1 }
+
     var context: AdyenContext = .init(
         apiContext: try! APIContext(environment: Environment.test, clientKey: "local_DUMMYKEYFORTESTING"),
         payment: nil

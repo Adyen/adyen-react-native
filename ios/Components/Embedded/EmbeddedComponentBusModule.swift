@@ -114,6 +114,15 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     // MARK: - ViewId-routed commands (called from JS)
 
     @objc
+    func submit(_ viewId: String) {
+        ensureMainThread { [weak self] in
+            guard let self else { return }
+            guard let proxy = self.delegates[viewId] else { return self.sendRegistrationError(viewId) }
+            proxy.submit()
+        }
+    }
+
+    @objc
     func handle(_ viewId: String, action actionDict: NSDictionary?) {
         ensureMainThread { [weak self] in
             self?.performHandle(viewId, action: actionDict)
@@ -162,12 +171,15 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
         }
     }
 
+    private func sendRegistrationError(_ viewId: String) {
+        let target = delegates[viewId] ?? EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
+        target.sendError(error: ModuleException.componentNotRegistered(viewId))
+    }
+
     private func performHandle(_ viewId: String, action actionDict: NSDictionary?) {
         guard let actionDict else { return }
         guard let handler = actionHandler, let proxy = delegates[viewId] else {
-            let target = delegates[viewId] ?? EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
-            target.sendError(error: ModuleException.componentNotRegistered(viewId))
-            return
+            return sendRegistrationError(viewId)
         }
         do {
             let action = try parseAction(from: actionDict)

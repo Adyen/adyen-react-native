@@ -19,18 +19,28 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
     let viewId: String
     weak var bus: EmbeddedComponentBusModule?
     weak var paymentComponent: PaymentComponent?
-    private enum AttemptState { case ready, submitting, finished }
+    private enum AttemptState { case ready, preparing, submitting, finished }
     private var attempt: AttemptState = .ready
     var onRetry: (() -> Void)?
 
+    func submit() {
+        guard attempt == .ready else { return }
+        guard let component = paymentComponent as? SubmittableComponent else {
+            return sendError(error: ModuleException.componentNotRegistered(viewId))
+        }
+        guard component.validate() else { return }
+        attempt = .preparing
+        component.submit()
+    }
+
     func startAttempt() -> Bool {
-        guard attempt == .ready else { return false }
+        guard attempt == .ready || attempt == .preparing else { return false }
         attempt = .submitting
         return true
     }
 
     func retry() {
-        guard attempt == .submitting else { return }
+        guard attempt == .submitting || attempt == .preparing else { return }
         attempt = .ready
         onRetry?()
     }
@@ -78,7 +88,8 @@ extension EmbeddedComponentDelegateProxy: PaymentComponentDelegate {
     func didFail(with error: Error, from _: any PaymentComponent) {
         ensureMainThread { [weak self] in
             guard let self, self.attempt != .finished else { return }
-            if self.attempt == .ready {
+            if self.attempt == .ready || self.attempt == .preparing {
+                self.attempt = .ready
                 self.onRetry?()
             }
             self.sendError(error: error)

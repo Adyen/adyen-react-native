@@ -12,6 +12,10 @@ class ComponentAdvancedCallback<T : PaymentComponentState<*>> internal construct
 ) : ComponentCallback<T> {
   constructor(messageBus: MessageBus) : this(messageBus, null)
 
+  override fun onStateChanged(state: T) {
+    attempt?.updateInput(state.isInputValid)
+  }
+
   override fun onSubmit(state: T) {
     if (attempt?.tryStart() == false) return
     messageBus.onSubmit(state, null)

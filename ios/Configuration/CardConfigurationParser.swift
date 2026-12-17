@@ -100,6 +100,7 @@ public struct CardConfigurationParser {
 
     public var configuration: CardComponent.Configuration {
         .init(style: FormComponentStyle(),
+              showsSubmitButton: dict[CardKeys.showSubmitButton] as? Bool ?? true,
               shopperInformation: nil,
               localizationParameters: nil,
               showsHolderNameField: showsHolderNameField,

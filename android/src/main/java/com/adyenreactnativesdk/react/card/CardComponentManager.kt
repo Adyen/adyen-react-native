@@ -80,6 +80,13 @@ class CardComponentManager(
       key = UUID.randomUUID().toString(),
     )
 
+  fun submit() {
+    activity.runOnUiThread {
+      val card = component ?: return@runOnUiThread
+      if (attempt.requestSubmit()) card.submit()
+    }
+  }
+
   fun onPaymentResult(success: Boolean) {
     if (success) {
       attempt.finish()

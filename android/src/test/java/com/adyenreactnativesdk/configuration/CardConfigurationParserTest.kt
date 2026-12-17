@@ -36,6 +36,7 @@ class CardConfigurationParserTest {
     sut.applyConfiguration(mockBuilder)
 
     // THEN
+    verify(mockBuilder, times(0)).isSubmitButtonVisible = any()
     verify(mockBuilder, times(0)).setShowStorePaymentField(any())
     verify(mockBuilder, times(0)).setHolderNameRequired(any())
     verify(mockBuilder, times(0)).setHideCvc(any())
@@ -43,6 +44,15 @@ class CardConfigurationParserTest {
     verify(mockBuilder, times(0)).setKcpAuthVisibility(any())
     verify(mockBuilder, times(0)).setAddressConfiguration(any())
     verify(mockBuilder, times(0)).setSocialSecurityNumberVisibility(any())
+  }
+
+  @Test
+  fun hidesSubmitButtonWhenRequested() {
+    val config = WritableMapMock()
+    config.putBoolean("showSubmitButton", false)
+    val builder = mock(CardConfiguration.Builder::class.java)
+    CardConfigurationParser(config, countryCode = null).applyConfiguration(builder)
+    verify(builder).isSubmitButtonVisible = false
   }
 
   @Test

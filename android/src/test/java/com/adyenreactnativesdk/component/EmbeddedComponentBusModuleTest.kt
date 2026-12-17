@@ -31,6 +31,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +44,53 @@ class EmbeddedComponentBusModuleTest {
   fun tearDown() {
     BaseModule.currentModule = null
     BaseModule.session = null
+  }
+
+  @Test
+  fun submitRoutesToOnlyTheRequestedView() {
+    val other = mock<ComponentContract>()
+    bus.register("card", view)
+    bus.register("other", other)
+    bus.submit("card")
+    verify(view).onSubmit()
+    verifyNoInteractions(other)
+    bus.submit("missing")
+    assertEquals("missing", (emitter.events.single().payload as JSONObject).getString("viewId"))
+  }
+
+  @Test
+  fun externalSubmitAllowsValidationAndReservesValidInputUntilRetry() {
+    val attempt = PaymentAttempt()
+    val callback = ComponentSessionCallback<PaymentComponentState<*>>(MessageBus(emitter), attempt) {}
+    val state = mock<PaymentComponentState<*>>()
+    callback.onStateChanged(state)
+    assertTrue(attempt.requestSubmit())
+    assertTrue(attempt.requestSubmit())
+
+    whenever(state.isInputValid).thenReturn(true)
+    callback.onStateChanged(state)
+    assertTrue(attempt.requestSubmit())
+    assertFalse(attempt.requestSubmit())
+    assertFalse(callback.onSubmit(state))
+    assertFalse(attempt.requestSubmit())
+    assertTrue(attempt.retry())
+    assertTrue(attempt.requestSubmit())
+    attempt.finish()
+    assertFalse(attempt.requestSubmit())
+  }
+
+  @Test
+  fun invalidInputCancelsPreparationButNotAnAcceptedPayment() {
+    val attempt = PaymentAttempt()
+    attempt.updateInput(true)
+    assertTrue(attempt.requestSubmit())
+    attempt.updateInput(false)
+    assertTrue(attempt.requestSubmit())
+    attempt.updateInput(true)
+    assertTrue(attempt.requestSubmit())
+    assertTrue(attempt.tryStart())
+    attempt.updateInput(false)
+    assertFalse(attempt.requestSubmit())
   }
 
   @Test
@@ -80,6 +128,10 @@ class EmbeddedComponentBusModuleTest {
     val callback = ComponentAdvancedCallback<PaymentComponentState<*>>(messages, attempt)
     val state = mock<PaymentComponentState<*>>()
 
+    whenever(state.isInputValid).thenReturn(true)
+    callback.onStateChanged(state)
+    assertTrue(attempt.requestSubmit())
+    assertFalse(attempt.requestSubmit())
     callback.onSubmit(state)
     callback.onSubmit(state)
     verify(messages).onSubmit(state, null)

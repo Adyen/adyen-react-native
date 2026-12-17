@@ -79,6 +79,12 @@ class EmbeddedComponentBusModule(
   }
 
   @ReactMethod
+  fun submit(viewId: String) {
+    val consumer = getConsumer(viewId) ?: return sendViewError(viewId, ModuleException.NoConsumer(viewId))
+    consumer.onSubmit()
+  }
+
+  @ReactMethod
   fun handle(
     viewId: String,
     actionMap: ReadableMap?,

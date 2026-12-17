@@ -14,6 +14,10 @@ class ComponentSessionCallback<T : PaymentComponentState<*>> internal constructo
 ) : SessionComponentCallback<T> {
   constructor(messageBus: MessageBus, onActionCallback: (Action) -> Unit) : this(messageBus, null, onActionCallback)
 
+  override fun onStateChanged(state: T) {
+    attempt?.updateInput(state.isInputValid)
+  }
+
   override fun onSubmit(state: T): Boolean {
     attempt?.tryStart()
     return false
