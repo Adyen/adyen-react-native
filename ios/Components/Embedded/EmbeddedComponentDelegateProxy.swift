@@ -18,6 +18,20 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
 
     let viewId: String
     weak var bus: EmbeddedComponentBusModule?
+    private enum AttemptState { case ready, submitting, finished }
+    private var attempt: AttemptState = .ready
+    var onRetry: (() -> Void)?
+
+    func retry() {
+        guard attempt == .submitting else { return }
+        attempt = .ready
+        onRetry?()
+    }
+
+    func finish() {
+        attempt = .finished
+        onRetry = nil
+    }
 
     init(viewId: String, bus: EmbeddedComponentBusModule) {
         self.viewId = viewId
@@ -46,14 +60,23 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
 
 extension EmbeddedComponentDelegateProxy: PaymentComponentDelegate {
     func didSubmit(_ data: PaymentComponentData, from _: any PaymentComponent) {
-        guard let bus else { return }
-        let extra = (data.paymentMethod as? ApplePayDetails)?.extraData
-        let response = SubmitData(paymentData: data.jsonObject, extra: extra)
-        bus.sendEvent(event: .submit, body: taggedBody(response.jsonObject))
+        ensureMainThread { [weak self] in
+            guard let self, let bus = self.bus, self.attempt == .ready else { return }
+            self.attempt = .submitting
+            let extra = (data.paymentMethod as? ApplePayDetails)?.extraData
+            let response = SubmitData(paymentData: data.jsonObject, extra: extra)
+            bus.sendEvent(event: .submit, body: self.taggedBody(response.jsonObject))
+        }
     }
 
     func didFail(with error: Error, from _: any PaymentComponent) {
-        sendError(error: error)
+        ensureMainThread { [weak self] in
+            guard let self, self.attempt != .finished else { return }
+            if self.attempt == .ready {
+                self.onRetry?()
+            }
+            self.sendError(error: error)
+        }
     }
 }
 

@@ -6,14 +6,18 @@
 
 package com.adyenreactnativesdk.component
 
+import com.adyen.checkout.components.core.PaymentComponentState
 import com.adyenreactnativesdk.component.base.BaseModule
 import com.adyenreactnativesdk.react.ComponentContract
+import com.adyenreactnativesdk.react.base.ComponentAdvancedCallback
+import com.adyenreactnativesdk.react.base.PaymentAttempt
 import com.adyenreactnativesdk.util.messaging.EventName
 import com.adyenreactnativesdk.util.messaging.MessageBus
 import com.adyenreactnativesdk.util.messaging.MockEmitter
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -21,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.RobolectricTestRunner
@@ -35,6 +40,41 @@ class EmbeddedComponentBusModuleTest {
   fun tearDown() {
     BaseModule.currentModule = null
     BaseModule.session = null
+  }
+
+  @Test
+  fun advancedSubmissionAcceptsOneAttemptUntilMerchantRetries() {
+    val messages = mock<MessageBus>()
+    val attempt = PaymentAttempt()
+    val callback = ComponentAdvancedCallback<PaymentComponentState<*>>(messages, attempt)
+    val state = mock<PaymentComponentState<*>>()
+
+    callback.onSubmit(state)
+    callback.onSubmit(state)
+    verify(messages).onSubmit(state, null)
+
+    assertTrue(attempt.retry())
+    callback.onSubmit(state)
+    verify(messages, times(2)).onSubmit(state, null)
+
+    attempt.finish()
+    assertFalse(attempt.retry())
+    callback.onSubmit(state)
+    verify(messages, times(2)).onSubmit(state, null)
+  }
+
+  @Test
+  fun failedAttemptKeepsViewRegisteredUntilSuccess() {
+    bus.register("card", view)
+    bus.hide("card", false, null)
+    verify(view).onPaymentResult(false)
+    bus.confirm("card", false, null)
+    verify(view).onAddressLookupResult(any())
+
+    bus.hide("card", true, null)
+    verify(view).onPaymentResult(true)
+    bus.handle("card", null)
+    assertEquals("noConsumer", (emitter.events.single().payload as JSONObject).getString("errorCode"))
   }
 
   @Test

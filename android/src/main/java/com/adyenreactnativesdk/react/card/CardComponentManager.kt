@@ -14,6 +14,7 @@ import com.adyenreactnativesdk.AdyenCheckout
 import com.adyenreactnativesdk.component.base.BaseModule
 import com.adyenreactnativesdk.react.base.ComponentAdvancedCallback
 import com.adyenreactnativesdk.react.base.ComponentSessionCallback
+import com.adyenreactnativesdk.react.base.PaymentAttempt
 import com.adyenreactnativesdk.util.messaging.MessageBus
 import org.json.JSONObject
 import java.util.UUID
@@ -23,6 +24,7 @@ class CardComponentManager(
   val messageBus: MessageBus,
 ) {
   var component: CardComponent? = null
+  private val attempt = PaymentAttempt()
 
   fun createComponent(
     configuration: CheckoutConfiguration,
@@ -60,7 +62,7 @@ class CardComponentManager(
       activity = activity,
       paymentMethod = paymentMethod,
       checkoutConfiguration = configuration,
-      callback = ComponentAdvancedCallback(messageBus),
+      callback = ComponentAdvancedCallback(messageBus, attempt),
       key = UUID.randomUUID().toString(),
     )
 
@@ -77,6 +79,21 @@ class CardComponentManager(
       componentCallback = ComponentSessionCallback(messageBus, ::handleAction),
       key = UUID.randomUUID().toString(),
     )
+
+  fun onPaymentResult(success: Boolean) {
+    if (success) {
+      attempt.finish()
+    } else {
+      activity.runOnUiThread {
+        if (attempt.retry()) component?.setInteractionBlocked(false)
+      }
+    }
+  }
+
+  fun dispose() {
+    attempt.finish()
+    component = null
+  }
 
   fun updateAddressLookupOptions(options: List<LookupAddress>) {
     component?.updateAddressLookupOptions(options)

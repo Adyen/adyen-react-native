@@ -131,7 +131,9 @@ class EmbeddedComponentBusModule(
     success: Boolean,
     message: ReadableMap?,
   ) {
-    unregister(viewId)
+    val consumer = getConsumer(viewId) ?: return
+    consumer.onPaymentResult(success)
+    if (success) unregister(viewId)
   }
 
   override fun hide(

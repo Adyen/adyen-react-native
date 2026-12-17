@@ -61,6 +61,10 @@ class CardViewState(
     eventDispatcher?.dispatchEvent(event)
   }
 
+  override fun onPaymentResult(success: Boolean) {
+    componentManager?.onPaymentResult(success)
+  }
+
   override fun onAction(action: Action) {
     componentManager?.handleAction(action)
   }
@@ -77,6 +81,7 @@ class CardViewState(
     dynamicComponentView.onDispose()
     configuration = null
     paymentMethod = null
+    componentManager?.dispose()
     componentBus.unregister(dynamicComponentView.id.toString())
     componentManager = null
   }

@@ -19,7 +19,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     private var delegates: [String: EmbeddedComponentDelegateProxy] = [:]
 
     /// Shared action handler for all embedded views
-    private var actionHandler: AdyenActionComponent?
+    private(set) var actionHandler: AdyenActionComponent?
 
     /// ViewIds with active JS subscriptions
     private var subscribedViews: Set<String> = []
@@ -57,7 +57,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func removeRegistration(viewId: String) {
-        delegates.removeValue(forKey: viewId)
+        delegates.removeValue(forKey: viewId)?.finish()
         lookupHandlers.removeValue(forKey: viewId)
         lookupCompletionHandlers.removeValue(forKey: viewId)
         if delegates.isEmpty {
@@ -199,13 +199,25 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func performHide(_ viewId: String, success: NSNumber) {
+        guard let proxy = delegates[viewId] else { return }
+        if !success.boolValue {
+            proxy.retry()
+            guard let handler = actionHandler, handler.delegate === proxy else { return }
+            handler.delegate = nil
+            handler.cancelIfNeeded()
+            guard BaseModule.currentModule === self else { return }
+            BaseModule.currentModule = nil
+            dismissPresentedUI()
+            return
+        }
         removeRegistration(viewId: viewId)
         if delegates.isEmpty {
-            dismiss(success.boolValue)
+            dismiss(true)
         }
     }
 
     private func performCleanUp() {
+        delegates.values.forEach { $0.finish() }
         delegates.removeAll()
         subscribedViews.removeAll()
         actionHandler?.cancelIfNeeded()

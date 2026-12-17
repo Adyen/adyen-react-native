@@ -346,7 +346,7 @@ BaseModule                                           # Base class for payment mo
 
 ### Embedded Views (Fabric Native Components)
 
-Embedded views are rendered inline within the React tree using Fabric codegen. Unlike modal-based modules (Drop-in, Instant), they don't use `open()`/`hide()` — instead, props drive initialization and an event bus routes callbacks.
+Embedded views render inline using Fabric. Props initialize the native view rather than `open()`. In Advanced flow, `hide()` resolves a payment attempt; React controls when the view is unmounted.
 
 ![Embedded Views](./assets/Embedded%20Views.png)
 
@@ -400,6 +400,10 @@ Native view registration and JS event subscription have separate lifetimes. Repl
 
 Commands and asynchronous replies have different routing rules. A `handle` command without a registered view reports `noConsumer` on Android or `componentNotRegistered` on iOS. Advanced flow errors include the originating `viewId`; Sessions errors use the session handler. Late `update` and `confirm` replies for a disposed view are ignored in both flows.
 
+#### Advanced payment attempts
+
+Each mounted view owns its attempt state. The first valid native submission changes `ready` to `submitting`. Additional actions and payment details belong to that same attempt. The merchant calls `component.hide(false)` to restore interaction and return to `ready` for a retry. `component.hide(true)` or disposal finishes the registration. Neither JS listener changes nor another view's retry should end an active attempt.
+
 #### Android Embedded View Classes
 
 ```
@@ -409,7 +413,7 @@ SimpleViewManager<DynamicComponentView> (React Native)
     │       - delegate: CardViewManagerDelegate       (codegen)
     │       - viewStates: Map<View, CardViewState>    (per-view state)
     │       - createViewInstance() → DynamicComponentView
-    │       - onAfterUpdateTransaction() → state.renderComponentIfNeeded()
+    │       - onAfterUpdateTransaction() → state.renderView(view)
     │       - onDropViewInstance() → state.dispose()
     │       - setPaymentMethod/setConfiguration (prop setters)
     │
@@ -422,12 +426,13 @@ CardViewState                                        # Per-view state holder
     - configuration, paymentMethod (props from JS)
     - viewId (reactTag)
     - cardComponentManager: CardComponentManager
-    - renderComponentIfNeeded(view) — creates component, registers with bus
+    - renderView(view) — creates component, registers with bus
     - dispose(view) — unregisters, clears state
-    - onAction/onAddressLookup* — delegates to cardComponentManager
+    - onPaymentResult/onAction/onAddressLookup* — delegates to cardComponentManager
 
 CardComponentManager                                 # Creates and manages CardComponent
     - createComponent(config, paymentMethod) → CardComponent
+    - onPaymentResult(success) — finishes or resets the per-view PaymentAttempt
     - handleAction(action)
     - setAddressLookupResult/updateAddressLookupOptions
 
@@ -438,6 +443,7 @@ DynamicComponentView : FrameLayout                   # Auto-resizing container
     - onDispose() — stops polling, clears children
 
 ComponentContract                                    # Interface for bus → view communication
+    - onPaymentResult(success)
     - onAction(action)
     - onAddressLookupResult(result)
     - onAddressLookupOptions(options)

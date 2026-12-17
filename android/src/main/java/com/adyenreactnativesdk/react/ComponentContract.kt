@@ -5,6 +5,8 @@ import com.adyen.checkout.components.core.LookupAddress
 import com.adyen.checkout.components.core.action.Action
 
 interface ComponentContract {
+  fun onPaymentResult(success: Boolean)
+
   fun onAction(action: Action)
 
   fun onAddressLookupResult(result: AddressLookupResult)

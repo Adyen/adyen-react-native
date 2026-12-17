@@ -38,6 +38,49 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
 
     // MARK: - PaymentComponentDelegate Tests
 
+    @MainActor
+    func test_embeddedSubmission_allowsOneAttemptUntilMerchantRetries() {
+        let previous = EmbeddedComponentBusModule.shared
+        defer { EmbeddedComponentBusModule.shared = previous }
+        let bus = EmbeddedComponentBusModule()
+        bus.emitterOverride = mockEmitter
+        let proxy = bus.register(viewId: "card")
+        var retries = 0
+        proxy.onRetry = { retries += 1 }
+        let component = MockPaymentComponent()
+        let data = PaymentComponentData(paymentMethodDetails: InstantPaymentDetails(type: .payPal), amount: nil, order: nil)
+
+        proxy.didSubmit(data, from: component)
+        proxy.didSubmit(data, from: component)
+        XCTAssertEqual(mockEmitter.eventCount(named: EventName.submit.rawValue), 1)
+
+        bus.hide("card", success: false, event: [:])
+        bus.hide("card", success: false, event: [:])
+        XCTAssertEqual(retries, 1)
+        proxy.didSubmit(data, from: component)
+        XCTAssertEqual(mockEmitter.eventCount(named: EventName.submit.rawValue), 2)
+
+        bus.hide("card", success: true, event: [:])
+        proxy.didSubmit(data, from: component)
+        XCTAssertEqual(mockEmitter.eventCount(named: EventName.submit.rawValue), 2)
+    }
+
+    @MainActor
+    func test_embeddedFailureBeforeSubmission_restoresInteraction() {
+        let previous = EmbeddedComponentBusModule.shared
+        defer { EmbeddedComponentBusModule.shared = previous }
+        let bus = EmbeddedComponentBusModule()
+        bus.emitterOverride = mockEmitter
+        let proxy = bus.register(viewId: "card")
+        var restored = false
+        proxy.onRetry = { restored = true }
+        proxy.didFail(with: NSError(domain: "test", code: 1), from: MockPaymentComponent())
+
+        XCTAssertTrue(restored)
+        XCTAssertEqual(mockEmitter.eventCount(named: EventName.fail.rawValue), 1)
+        XCTAssertEqual(mockEmitter.eventCount(named: EventName.submit.rawValue), 0)
+    }
+
     func test_didSubmit_sendsSubmitEvent() {
         // GIVEN
         let details = InstantPaymentDetails(type: .payPal)

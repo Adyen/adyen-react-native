@@ -296,6 +296,28 @@ final class ThreadingSafetyTests: XCTestCase {
         XCTAssertTrue(emitter.events.isEmpty)
     }
 
+    @MainActor
+    func test_embeddedRetry_onlyDismissesTheOwningViewsAction() throws {
+        let bus = EmbeddedComponentBusModule()
+        bus.createActionHandlerIfNeeded(context: Self.context, locale: nil)
+        let handler = try XCTUnwrap(bus.actionHandler)
+        let owner = bus.register(viewId: "owner")
+        _ = bus.register(viewId: "other")
+        handler.delegate = owner
+        let presenter = MockPresenterViewController()
+        BaseModule.currentModule = bus
+        BaseModule.presenterStack = [presenter]
+
+        bus.hide("other", success: false, event: [:])
+        bus.hide("unknown", success: false, event: [:])
+        XCTAssertTrue(handler.delegate === owner)
+        XCTAssertFalse(presenter.dismissCalled)
+
+        bus.hide("owner", success: false, event: [:])
+        XCTAssertTrue(presenter.dismissCalled)
+        XCTAssertNil(handler.delegate)
+    }
+
     func test_embeddedComponentBusHide_fromBackgroundThread_dismissesPresenterOnMainThread() {
         // GIVEN an EmbeddedComponentBusModule with a registered, presented view
         let expectation = expectation(description: "Presenter should be dismissed")
