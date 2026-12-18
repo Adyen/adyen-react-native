@@ -55,6 +55,45 @@
 | `installmentOptions`                        | Configuration for installment options. Each key is a card brand (e.g., `"visa"`, `"mc"`, `"amex"`) or `"card"` for defaults that apply to all brands. Each entry has `values` (array of allowed installment counts) and optional `plans` (`"regular"` and/or `"revolving"`). | No       |
 | `showInstallmentAmount`                     | Indicates whether to show the installment amount in the payment form. Defaults to **false**.                                                              | No       |
 
+#### External CardView submission
+
+`CardView` shows its native Pay button by default. To use your own button, render the following component inside `AdyenCheckout` in either the Advanced or Sessions flow:
+
+```tsx
+import { useRef, useState } from 'react';
+import { Button } from 'react-native';
+import { CardView, type CardViewHandle } from '@adyen/react-native';
+
+function CheckoutCard() {
+  const card = useRef<CardViewHandle>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  return (
+    <>
+      <CardView
+        ref={card}
+        showSubmitButton={false}
+        onSubmissionStateChange={setSubmitting}
+      />
+      <Button
+        title={submitting ? 'Processing…' : 'Pay'}
+        disabled={submitting}
+        onPress={() => card.current?.submit()}
+      />
+    </>
+  );
+}
+```
+
+Set `showSubmitButton` on `CardView` before the native form initializes. Changing it later requires remounting the form, which clears the shopper's input.
+
+`submit()` asks the native SDK to validate the form. Invalid input displays field errors without disabling Pay. For valid input, `onSubmissionStateChange(true)` disables the button during preparation, payment processing, and any additional actions. The callback receives `false` when the form is ready for another attempt. **It does not report the payment result.**
+
+- **Advanced:** `AdyenCheckout.onSubmit` receives the payment data and component. Send the data to your server. If a failure is recoverable, call `component.hide(false)` to restore interaction with the same form.
+- **Sessions:** The native SDK handles payment requests. Use `onComplete` and `onError`, not `onSubmit`. For a failed embedded attempt, call `hide(false)` on the component supplied to that callback only if the session still permits a retry. A refused payment and a refused session are different: an expired or refused session requires a new checkout.
+
+After a successful payment, finish the checkout and leave the payment screen. Don't wait for a `false` notification to indicate success. If the outcome is unknown, check the payment status before offering another attempt. Button protection does not replace server-side idempotency.
+
 ### 3D Secure 2
 
 | Parameter         | Description                                                                                                                                                                                                                                      | Required |

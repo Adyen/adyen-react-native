@@ -13,6 +13,7 @@ import TopView from './components/TopView';
 import { useAppContext } from '../../hooks/useAppContext';
 import { checkoutConfiguration } from '../../settings/checkoutConfiguration';
 import { processAdyenError } from './utils/processAdyenError';
+import { processError } from './utils/processError';
 import { ENVIRONMENT } from '../../Configuration';
 
 const SessionsComponentsCheckout = () => {
@@ -59,13 +60,18 @@ const SessionsComponentsCheckout = () => {
         processResult(result, nativeComponent);
         return;
       }
-      const status = await apiClient.requestSessionResult(
-        result.sessionId,
-        result.sessionResult
-      );
-      processResult(status, nativeComponent);
+      try {
+        const status = await apiClient.requestSessionResult(
+          result.sessionId,
+          result.sessionResult
+        );
+        processResult(status, nativeComponent);
+      } catch (error) {
+        processError(error, nativeComponent);
+        navigateToRoot();
+      }
     },
-    [processResult, apiClient]
+    [processResult, apiClient, navigateToRoot]
   );
 
   if (loading) {

@@ -65,3 +65,9 @@ The iOS project uses Swift Package Manager (no CocoaPods). On a fresh install, r
 If everything is set up _correctly_, you should see the app running in your _Android Emulator_ or _iOS Simulator_ shortly provided you have set up your emulator/simulator correctly.
 
 This is one way to run your app — you can also run it directly from within Android Studio and Xcode respectively.
+
+## Try an external card button
+
+Open **Sessions → Sessions Components** or **Advanced → Advanced Checkout**, then select **Card Component (Custom Button)**. Select **Card Component** to compare it with the native button.
+
+Press **Pay** with an empty form. The card fields should show validation errors and Pay should remain enabled. With valid test details, the button changes to **Processing…** and stays disabled through additional actions. The [example form](src/components/CardForm.tsx) uses the same [submission callback](../docs/Configuration.md#external-cardview-submission) for both flows.

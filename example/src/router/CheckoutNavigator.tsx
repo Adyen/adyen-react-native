@@ -14,7 +14,7 @@ export type CheckoutStackParamList = {
     showDropBasedComponents?: boolean;
     showInstant?: boolean;
   };
-  CardForm: undefined;
+  CardForm: { customButton: boolean } | undefined;
 };
 
 export const CheckoutStack =

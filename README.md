@@ -303,6 +303,8 @@ const MyCheckoutView = () => {
 };
 ```
 
+For an embedded card form, you can use the native Pay button or [submit `CardView` from your own button](docs/Configuration.md#external-cardview-submission) in either checkout flow.
+
 ### Sessions Flow
 
 > [!IMPORTANT]

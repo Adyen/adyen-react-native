@@ -61,7 +61,16 @@ const PaymentMethods = (prop: PaymentMethodsProps) => {
           <PaymentMethodListItem
             title="Card Component"
             icon="card"
+            testID="pm-card-component"
             onPress={() => prop.navigation.navigate('CardForm')}
+          />
+          <PaymentMethodListItem
+            title="Card Component (Custom Button)"
+            icon="card"
+            testID="pm-card-component-custom-button"
+            onPress={() =>
+              prop.navigation.navigate('CardForm', { customButton: true })
+            }
           />
         </>
       )}
