@@ -110,7 +110,7 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
         XCTAssertNil(session.takeSubmittingViewId(for: MockPaymentComponent()))
         XCTAssertEqual(session.takeSubmittingViewId(for: MockActionComponent()), "card")
         XCTAssertNil(session.takeSubmittingViewId(for: MockActionComponent()))
-        XCTAssertTrue(mockEmitter.events.isEmpty)
+        XCTAssertEqual(mockEmitter.events.map(\.name), ["didChangeSubmissionStateCallback"])
         bus.hide("card", success: false, event: [:])
         XCTAssertEqual(retries, 1)
 
@@ -130,6 +130,7 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
         proxy.paymentComponent = card
         bus.submit("card")
         XCTAssertEqual(card.submissions, 0)
+        XCTAssertTrue(mockEmitter.events.isEmpty)
 
         card.valid = true
         bus.submit("card")
@@ -143,6 +144,10 @@ final class BaseModuleSenderDelegatesTests: XCTestCase {
         bus.submit("card")
         XCTAssertEqual(card.submissions, 2)
         bus.unregister(viewId: "card")
+        XCTAssertTrue(bus.supportedEvents().contains("didChangeSubmissionStateCallback"))
+        let states = mockEmitter.events.compactMap { $0.body as? [String: Any] }
+        XCTAssertTrue(states.allSatisfy { $0.count == 2 && $0["viewId"] as? String == "card" })
+        XCTAssertEqual(states.compactMap { $0["isSubmitting"] as? Bool }, [true, false, true])
         bus.submit("card")
         let error = mockEmitter.lastEvent(named: EventName.fail.rawValue)?.body as? [String: Any]
         XCTAssertEqual(error?["viewId"] as? String, "card")

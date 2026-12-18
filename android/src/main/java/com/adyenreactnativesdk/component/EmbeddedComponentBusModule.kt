@@ -26,7 +26,7 @@ class EmbeddedComponentBusModule(
 
   override fun getName(): String = COMPONENT_NAME
 
-  override fun supportedEvents(): List<String> = super.supportedEvents() + EventName.cardEvents()
+  override fun supportedEvents(): List<String> = super.supportedEvents() + EventName.cardEvents() + EventName.SUBMISSION_STATE_CHANGE.value
 
   override fun getConstants(): MutableMap<String, Any> = super.getConstants()
 

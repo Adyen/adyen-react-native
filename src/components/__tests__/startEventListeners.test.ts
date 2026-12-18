@@ -168,6 +168,20 @@ describe('startEventListeners', () => {
   // viewId filtering
   // -------------------------------------------------------------------------
 
+  test('routes busy and retry notifications only to their own view', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const refs = createRefs();
+    const component = createComponent([Event.onSubmissionStateChange]);
+    startEventListeners(component, refs, 'a', first);
+    startEventListeners(component, refs, 'b', second);
+    fire(Event.onSubmissionStateChange, { viewId: 'b', isSubmitting: true });
+    fire(Event.onSubmissionStateChange, { viewId: 'b', isSubmitting: false });
+    expect(first).not.toHaveBeenCalled();
+    expect(second.mock.calls).toEqual([[true], [false]]);
+    expect(refs.onSubmit.current).not.toHaveBeenCalled();
+  });
+
   test('filters out events whose viewId does not match', () => {
     const refs = createRefs();
     startEventListeners(createComponent([Event.onError]), refs, 'view-1');

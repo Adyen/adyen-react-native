@@ -24,7 +24,7 @@ class CardComponentManager(
   val messageBus: MessageBus,
 ) {
   var component: CardComponent? = null
-  private val attempt = PaymentAttempt()
+  private val attempt = PaymentAttempt(messageBus::onSubmissionStateChange)
 
   fun createComponent(
     configuration: CheckoutConfiguration,

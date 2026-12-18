@@ -49,12 +49,17 @@ export function useSubscriptionManager(
   );
 
   const subscribe = useCallback(
-    (viewId: string) => {
+    (viewId: string, onSubmissionStateChange?: (busy: boolean) => void) => {
       if (subscriptions.current.has(viewId)) return;
-      EmbeddedComponentBus.subscribe(viewId);
       const proxy = new EmbeddedComponentProxy(EmbeddedComponentBus, viewId);
-      const bag = startEventListeners(proxy, eventHandlerRefs, viewId);
+      const bag = startEventListeners(
+        proxy,
+        eventHandlerRefs,
+        viewId,
+        onSubmissionStateChange
+      );
       subscriptions.current.set(viewId, bag);
+      EmbeddedComponentBus.subscribe(viewId);
     },
     [eventHandlerRefs]
   );

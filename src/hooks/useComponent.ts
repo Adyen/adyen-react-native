@@ -6,7 +6,10 @@ import { COMPONENT_MISSING_CONTEXT_ERROR } from './constants';
  */
 export interface AdyenComponentContextType {
   /** Subscribe an embedded view to MessageBus events by its viewId (reactTag) */
-  subscribe: (viewId: string) => void;
+  subscribe: (
+    viewId: string,
+    onSubmissionStateChange?: (busy: boolean) => void
+  ) => void;
   /** Unsubscribe an embedded view from MessageBus events by its viewId (reactTag) */
   unsubscribe: (viewId: string) => void;
 }

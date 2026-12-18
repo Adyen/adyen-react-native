@@ -358,7 +358,8 @@ Embedded views render inline using Fabric. Props initialize the native view rath
 │                                                                          │
 │  CardView.tsx                                                            │
 │    ├── ref → findNodeHandle() → reactTag                                 │
-│    ├── subscribe(reactTag) → EmbeddedComponentBus                        │
+│    ├── subscribe(reactTag, onSubmissionStateChange) → embedded bus       │
+│    ├── ref.submit() → EmbeddedComponentBus.submit(reactTag)              │
 │    └── <NativeCardView paymentMethod={...} configuration={...} />        │
 │                                                                          │
 │  useSubscriptionManager                                                  │
@@ -406,6 +407,8 @@ Commands and asynchronous replies have different routing rules. A `handle` comma
 The native card form reads `showSubmitButton` at initialization (default `true`). The `submit(viewId)` command runs on the UI thread. Invalid input triggers native field validation without reserving an attempt. Valid input moves the attempt to `preparing` until the SDK accepts the submission. Further commands are ignored during preparation and submission.
 
 Android tracks `isInputValid` independently of SDK readiness so the SDK can wait for the public key. On iOS, `SubmittableComponent.validate()` checks the form before `submit()` starts encryption.
+
+`didChangeSubmissionStateCallback` carries `{ viewId, isSubmitting }`. React routes it only to the originating form's `onSubmissionStateChange` callback. Native code emits `true` on leaving `ready` for a valid attempt and `false` on returning to `ready`. Preparation, submission and additional actions form one busy interval. Finishing or disposing a view does not announce a retry. JS does not track a separate submission lock.
 
 #### Advanced payment attempts
 
@@ -704,6 +707,7 @@ override fun getConstants(): MutableMap<String, Any> =
 | Event                          | Description                      |
 | ------------------------------ | -------------------------------- |
 | `onSubmit`                     | Payment details submitted        |
+| `onSubmissionStateChange`      | Embedded form busy or retry-ready |
 | `onAdditionalDetails`          | Additional action details needed |
 | `onComplete`                   | Payment completed (vouchers)     |
 | `onError`                      | Error occurred                   |

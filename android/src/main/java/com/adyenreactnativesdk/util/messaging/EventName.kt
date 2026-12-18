@@ -9,6 +9,7 @@ enum class EventName(
   ERROR("didFailCallback"),
   SESSION_ERROR("didSessionErrorCallback"),
   SUBMIT("didSubmitCallback"),
+  SUBMISSION_STATE_CHANGE("didChangeSubmissionStateCallback"),
   UPDATE_ADDRESS("didUpdateAddressCallback"),
   CONFIRM_ADDRESS("didConfirmAddressCallback"),
   DISABLE_STORED_PAYMENT_METHOD("didDisableStoredPaymentMethodCallback"),

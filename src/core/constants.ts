@@ -1,5 +1,7 @@
 /** Collection of events that components can trigger. */
 export enum Event {
+  /** An embedded view started submitting or became ready for another attempt. */
+  onSubmissionStateChange = 'didChangeSubmissionStateCallback',
   /** Event handler, called when the shopper selects the Pay button and payment details are valid. */
   onSubmit = 'didSubmitCallback',
   /** Event handler, called when a payment method requires more details, for example for native 3D Secure 2, or native QR code payment methods. */

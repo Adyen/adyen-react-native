@@ -60,7 +60,8 @@ export type EventHandlerRefs = {
 export function startEventListeners(
   nativeComponent: AdyenEventListener & AdyenActionComponent,
   refs: EventHandlerRefs,
-  viewId?: string
+  viewId?: string,
+  onSubmissionStateChange?: (busy: boolean) => void
 ): EmitterSubscription[] {
   const eventEmitter = new NativeEventEmitter(
     nativeComponent.eventEmitterTarget
@@ -92,6 +93,12 @@ export function startEventListeners(
   }
 
   // Core events
+  if (viewId && onSubmissionStateChange) {
+    subscribeIfSupported<{ isSubmitting: boolean }>(
+      Event.onSubmissionStateChange,
+      ({ isSubmitting }) => onSubmissionStateChange(isSubmitting)
+    );
+  }
   subscribeIfSupported<SubmitModel>(Event.onSubmit, (response) =>
     submitPayment(response.paymentData, response.extra)
   );

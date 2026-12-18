@@ -6,10 +6,20 @@
 
 package com.adyenreactnativesdk.react.base
 
-internal class PaymentAttempt {
+internal class PaymentAttempt(
+  private val onSubmissionStateChange: (Boolean) -> Unit = {},
+) {
   private enum class State { READY, PREPARING, SUBMITTING, FINISHED }
 
   private var state = State.READY
+    set(value) {
+      val wasReady = field == State.READY
+      field = value
+      if (value != State.FINISHED && wasReady != (value == State.READY)) {
+        onSubmissionStateChange(value != State.READY)
+      }
+    }
+
   private var inputValid = false
 
   @Synchronized

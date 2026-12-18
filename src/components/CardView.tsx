@@ -1,6 +1,8 @@
 import React, {
   useCallback,
   useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,10 +14,30 @@ import NativeCardView, {
 import { useAdyenCheckout } from '../hooks/useAdyenCheckout';
 import type { PaymentMethod } from '../core/types';
 import { useComponent } from '../hooks/useComponent';
+import { EmbeddedComponentBus } from '../modules/embedded/EmbeddedComponentBus';
 
+/** Configuration and notifications for an embedded card form. */
 export interface CardViewProps {
-  /** PaymentMethod object. If not provided, the first available payment method will be used. */
+  /** Defaults to the first available scheme payment method. */
   paymentMethod?: PaymentMethod;
+  /**
+   * Show the native submit button. Set to false to use an external button.
+   * Read at initialization only. Remounting the form clears entered details.
+   * @defaultValue true
+   */
+  showSubmitButton?: boolean;
+  /**
+   * Called with `true` when a valid submission begins and `false` when the form is ready for another attempt.
+   * Invalid input does not start a submission. Completion is not a retry notification.
+   * Use this to disable an external button through additional actions, not to determine the payment result.
+   */
+  onSubmissionStateChange?: (isSubmitting: boolean) => void;
+}
+
+/** Imperative controls available through the ref of a mounted {@link CardView}. */
+export interface CardViewHandle {
+  /** Validate the form and request submission. Invalid input displays field errors. */
+  submit(): void;
 }
 
 const PAYMENT_METHOD_TYPE = 'scheme';
@@ -26,15 +48,29 @@ const styles = StyleSheet.create({
   },
 });
 
-/**
- * Type-safe wrapper for the native CardView component.
- * Automatically serializes PaymentMethod and Configuration objects to JSON strings.
- */
-export const CardView: React.FC<CardViewProps> = ({ paymentMethod }) => {
+function CardViewComponent(
+  { paymentMethod, showSubmitButton, onSubmissionStateChange }: CardViewProps,
+  ref: React.ForwardedRef<CardViewHandle>
+) {
   const { config, paymentMethods } = useAdyenCheckout();
   const { subscribe, unsubscribe } = useComponent();
   const nativeRef = useRef(null);
   const subscribedKey = useRef<string | null>(null);
+  const onChange = useRef(onSubmissionStateChange);
+  useLayoutEffect(() => {
+    onChange.current = onSubmissionStateChange;
+  }, [onSubmissionStateChange]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      submit() {
+        const id = subscribedKey.current;
+        if (id !== null) EmbeddedComponentBus.submit(id);
+      },
+    }),
+    []
+  );
 
   const [size, setSize] = useState<LayoutChangeEvent>();
 
@@ -54,18 +90,20 @@ export const CardView: React.FC<CardViewProps> = ({ paymentMethod }) => {
     [paymentMethod, paymentMethods]
   );
 
-  useEffect(() => {
+  const hasPaymentMethod = !!_paymentMethod;
+  useLayoutEffect(() => {
+    if (!hasPaymentMethod) return;
     const tag = findNodeHandle(nativeRef.current);
     if (tag == null) return;
 
     const key = String(tag);
     subscribedKey.current = key;
-    subscribe(key);
+    subscribe(key, (busy) => onChange.current?.(busy));
     return () => {
-      unsubscribe(key);
       subscribedKey.current = null;
+      unsubscribe(key);
     };
-  }, [_paymentMethod, subscribe, unsubscribe]);
+  }, [hasPaymentMethod, subscribe, unsubscribe]);
 
   useEffect(() => {
     if (!_paymentMethod) {
@@ -77,13 +115,24 @@ export const CardView: React.FC<CardViewProps> = ({ paymentMethod }) => {
     return null;
   }
 
+  const configuration =
+    showSubmitButton === undefined
+      ? config
+      : { ...config, card: { ...config.card, showSubmitButton } };
+
   return (
     <NativeCardView
       ref={nativeRef}
       paymentMethod={JSON.stringify(_paymentMethod)}
-      configuration={JSON.stringify(config)}
+      configuration={JSON.stringify(configuration)}
       onLayoutChange={handleLayoutChange}
       style={[styles.cardView, { height: size?.height }]}
     />
   );
-};
+}
+
+/**
+ * Type-safe wrapper for the native CardView component.
+ * Automatically serializes PaymentMethod and Configuration objects to JSON strings.
+ */
+export const CardView = React.forwardRef(CardViewComponent);

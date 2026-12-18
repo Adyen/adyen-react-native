@@ -20,7 +20,13 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
     weak var bus: EmbeddedComponentBusModule?
     weak var paymentComponent: PaymentComponent?
     private enum AttemptState { case ready, preparing, submitting, finished }
-    private var attempt: AttemptState = .ready
+    private var attempt: AttemptState = .ready {
+        didSet {
+            guard attempt != .finished, (oldValue == .ready) != (attempt == .ready) else { return }
+            bus?.sendEvent(event: .submissionStateChange, body: taggedBody(["isSubmitting": attempt != .ready]))
+        }
+    }
+
     var onRetry: (() -> Void)?
 
     func submit() {

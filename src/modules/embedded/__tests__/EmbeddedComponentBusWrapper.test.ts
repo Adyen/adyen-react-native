@@ -9,6 +9,7 @@ function createMockEmbeddedModule(supportedEvents: string[] = []) {
     getConstants: jest.fn(() => ({ supportedEvents })),
     subscribe: jest.fn(),
     unsubscribe: jest.fn(),
+    submit: jest.fn(),
     handle: jest.fn(),
     hide: jest.fn(),
     update: jest.fn(),
@@ -73,6 +74,12 @@ describe('EmbeddedComponentBusWrapper', () => {
         'CardComponent'
       );
     });
+  });
+
+  test('routes submit to the requested native view', () => {
+    const wrapper = new EmbeddedComponentBusWrapper(mockNativeModule);
+    wrapper.submit('card');
+    expect(mockNativeModule.submit).toHaveBeenCalledWith('card');
   });
 
   describe('handle', () => {

@@ -80,6 +80,32 @@ class EmbeddedComponentBusModuleTest {
   }
 
   @Test
+  fun submissionNotificationsOnlyReportChangesInReadinessForTheOriginatingView() {
+    val messages = MessageBus(TaggedEmitter(emitter, "card"))
+    val attempt = PaymentAttempt(messages::onSubmissionStateChange)
+    attempt.requestSubmit()
+    assertTrue(emitter.events.isEmpty())
+    attempt.updateInput(true)
+    attempt.requestSubmit()
+    attempt.requestSubmit()
+    attempt.tryStart()
+    attempt.retry()
+    attempt.tryStart()
+    attempt.finish()
+
+    assertTrue(bus.supportedEvents().contains("didChangeSubmissionStateCallback"))
+    val states =
+      emitter.events.map {
+        assertEquals("didChangeSubmissionStateCallback", it.eventName.value)
+        val body = it.payload as JSONObject
+        assertEquals(2, body.length())
+        assertEquals("card", body.getString("viewId"))
+        body.getBoolean("isSubmitting")
+      }
+    assertEquals(listOf(true, false, true), states)
+  }
+
+  @Test
   fun invalidInputCancelsPreparationButNotAnAcceptedPayment() {
     val attempt = PaymentAttempt()
     attempt.updateInput(true)

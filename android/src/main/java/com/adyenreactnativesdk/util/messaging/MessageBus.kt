@@ -12,6 +12,7 @@ import com.adyenreactnativesdk.util.messaging.dropin.PartialPaymentMessenger
 import com.adyenreactnativesdk.util.messaging.dropin.PartialPaymentMessengerImpl
 import com.adyenreactnativesdk.util.messaging.dropin.RemoveStoredPaymentMessenger
 import com.adyenreactnativesdk.util.messaging.dropin.RemoveStoredPaymentMessengerImpl
+import org.json.JSONObject
 
 class MessageBus(
   private val emitter: Emitter,
@@ -21,6 +22,10 @@ class MessageBus(
   RemoveStoredPaymentMessenger by RemoveStoredPaymentMessengerImpl(emitter),
   CardMessenger by CardMessengerImpl(emitter),
   AddressLookupCallback by AddressLookupMessengerImpl(emitter) {
+  internal fun onSubmissionStateChange(isSubmitting: Boolean) {
+    emitter.sendEvent(EventName.SUBMISSION_STATE_CHANGE, JSONObject().put("isSubmitting", isSubmitting))
+  }
+
   internal fun onViewException(
     viewId: String,
     error: Exception,
