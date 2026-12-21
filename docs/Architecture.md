@@ -663,7 +663,7 @@ if (nativeComponent.isSupported(Event.onSubmit)) {
 **iOS** - Override `constantsToExport()` in `BaseModule.swift`:
 
 ```swift
-@objc override func constantsToExport() -> [AnyHashable: Any]! {
+@objc override func constantsToExport() -> [AnyHashable: Any] {
   ["supportedEvents": supportedEvents() ?? []]
 }
 ```
