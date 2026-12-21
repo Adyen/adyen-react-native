@@ -9,8 +9,9 @@ Appium/WebdriverIO tests that check the library in freshly generated React Nativ
 - `helpers/elements.js`: selector and wait helpers. `byTestId` addresses a React Native `testID` on both platforms; `waitForAny` polls for an element and fails early on a React Native error screen.
 - `helpers/utils.js`: screenshots, page sources, and React Native error screen detection.
 - `tests/`: test cases.
-- `template/`: the `App.tsx`, `MainActivity.kt`, and `secrets.js` files copied into the fixture app.
+- `template/`: the `App.tsx` and `secrets.js` files copied into the fixture app.
 - `scripts/setup.sh`: generates the fixture app and copies the runner, helpers, tests, and scripts into it.
+- `scripts/configure-main-activity.js`: adds the `AdyenCheckout.setLauncherActivity(this)` call to the `MainActivity.kt` that the React Native template generated, so the file always matches the React Native version of the fixture.
 - `scripts/build-ios.sh`, `scripts/build-android.sh`: build and install the fixture app, start Metro, and run `run-appium.js`.
 
 To add a test, put it in `tests/`, select elements with `byTestId`, and call it from `run-appium.js`.
