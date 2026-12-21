@@ -27,10 +27,7 @@ import { SessionHelper } from '../modules/session/SessionHelperModule';
 import type { SessionContext } from '../modules/session/types';
 import { checkConfiguration } from './utils/checkConfiguration';
 import { checkPaymentMethodsResponse } from './utils/checkPaymentMethodsResponse';
-import {
-  startEventListeners,
-  type EventHandlerRefs,
-} from './utils/startEventListeners';
+import type { EventHandlerRefs } from './utils/startEventListeners';
 import { AdyenComponentContext } from '../hooks/useComponent';
 import { useSubscriptionManager } from '../hooks/useSubscriptionManager';
 
@@ -109,7 +106,7 @@ export const AdyenCheckout: React.FC<AdyenCheckoutProps> = ({
     []
   );
 
-  const { subscribe, unsubscribe, removeEventListeners, storeEventListeners } =
+  const { subscribe, unsubscribe, startModalListeners } =
     useSubscriptionManager(eventHandlerRefs);
 
   const [sessionContext, setSessionContext] = useState<
@@ -183,9 +180,7 @@ export const AdyenCheckout: React.FC<AdyenCheckoutProps> = ({
         validPaymentMethods
       );
 
-      removeEventListeners(nativeComponent);
-      const listeners = startEventListeners(nativeComponent, eventHandlerRefs);
-      storeEventListeners(nativeComponent, listeners);
+      startModalListeners(nativeComponent);
 
       if (paymentMethod) {
         const singlePaymentMethods = { paymentMethods: [paymentMethod] };
@@ -198,12 +193,7 @@ export const AdyenCheckout: React.FC<AdyenCheckoutProps> = ({
         nativeComponent.open(validPaymentMethods, configRef.current);
       }
     },
-    [
-      eventHandlerRefs,
-      currentPaymentMethods,
-      removeEventListeners,
-      storeEventListeners,
-    ]
+    [currentPaymentMethods, startModalListeners]
   );
 
   const checkoutContextValue = useMemo<AdyenCheckoutContextType>(
