@@ -50,6 +50,35 @@ patch_fmt_for_xcode26() {
   fi
 }
 
+# Xcode 26 rejects a Swift package whose iOS floor is below that of a product
+# it depends on. Two packages of Expo SDK 58's preview SwiftPM plugin declare
+# no iOS floor, so they default to iOS 12:
+# - the generated headers stand-ins (ExpoModulesCoreHeaders) depend on React
+#   Native products that need iOS 15. Fixed upstream in expo/expo#54961, which
+#   SDK 58 does not ship; the generator is patched the same way.
+# - expo-modules-macros depends on swift-syntax, which needs iOS 13.
+# The generator is patched, not its output, because the Xcode build
+# regenerates the packages. No-op once Expo declares the floors itself.
+patch_expo_spm_for_xcode26() {
+  local generator="node_modules/expo/scripts/spm/direct.js"
+  if [ -f "$generator" ] && ! grep -q 'platforms: \[\.iOS(' "$generator"; then
+    perl -0pi -e 's/(let package = Package\(\n    name: "\$\{name\}",\n)(    products: \[\n        \.library\(name: "\$\{name\}", targets: \["\$\{name\}", "\$\{dependenciesTarget\}"\]\),)/$1    platforms: [.iOS("15.1")],\n$2/' "$generator"
+    if grep -q 'platforms: \[\.iOS("15\.1")\],' "$generator"; then
+      echo "Patched $generator"
+    else
+      echo "Warning: could not add an iOS floor to the headers stand-ins in $generator" >&2
+    fi
+  fi
+
+  local macros_manifest
+  macros_manifest=$(node -p "require('path').join(require('path').dirname(require.resolve('expo-modules-macros/package.json', { paths: [require.resolve('expo-modules-core/package.json')] })), 'Package.swift')" 2> /dev/null || true)
+  if [ -f "$macros_manifest" ] && grep -q 'platforms: \[\.macOS(\.v13)\],' "$macros_manifest"; then
+    chmod u+w "$macros_manifest"
+    perl -pi -e 's/platforms: \[\.macOS\(\.v13\)\],/platforms: [.macOS(.v13), .iOS(.v13)],/' "$macros_manifest"
+    echo "Patched $macros_manifest"
+  fi
+}
+
 # Echo the app's Xcode container under ios/ or fail; its base name doubles
 # as the xcodebuild scheme.
 detect_xcworkspace() {
@@ -130,6 +159,10 @@ if [ "$platform" = "expo" ] && [ "$ios_integration" = "spm" ]; then
   echo "Swift Package Manager requested: building the Expo fixture through SPM"
   echo "::group::Prebuild Expo iOS [$(date '+%H:%M:%S')]"
   npx expo prebuild -p ios --clean --no-install
+  echo "::endgroup::"
+
+  echo "::group::Patch Expo SwiftPM packages for Xcode 26 [$(date '+%H:%M:%S')]"
+  patch_expo_spm_for_xcode26
   echo "::endgroup::"
 
   echo "::group::Set up Swift Package Manager [$(date '+%H:%M:%S')]"
