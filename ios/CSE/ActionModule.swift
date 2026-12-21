@@ -14,7 +14,7 @@ package final class ActionModule: BaseModule {
 
     private var actionHandler: AdyenActionComponent?
 
-    @objc override package func constantsToExport() -> [AnyHashable: Any]! {
+    @objc override package func constantsToExport() -> [AnyHashable: Any] {
         [Constant.threeDS2SdkVersionName: threeDS2SdkVersion]
     }
 
