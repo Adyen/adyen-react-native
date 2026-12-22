@@ -9,6 +9,7 @@ import com.adyenreactnativesdk.util.messaging.MessageBus
 
 class DropInCallbackHandler(
   private val onDropInClosed: () -> Unit = {},
+  private val isHiddenByApp: () -> Boolean = { false },
   private val messageBusProvider: () -> MessageBus?,
 ) : DropInCallback,
   SessionDropInCallback {
@@ -16,6 +17,7 @@ class DropInCallbackHandler(
 
   override fun onDropInResult(dropInResult: DropInResult?) {
     onDropInClosed()
+    if (isHiddenByApp()) return
     val messageBus = getMessageBus() ?: return
     when (dropInResult) {
       is DropInResult.CancelledByUser -> messageBus.onException(ModuleException.Canceled())
@@ -27,6 +29,7 @@ class DropInCallbackHandler(
 
   override fun onDropInResult(sessionDropInResult: SessionDropInResult?) {
     onDropInClosed()
+    if (isHiddenByApp()) return
     val messageBus = getMessageBus() ?: return
     when (sessionDropInResult) {
       is SessionDropInResult.CancelledByUser -> messageBus.onSessionException(ModuleException.Canceled())

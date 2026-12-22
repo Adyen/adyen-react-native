@@ -8,18 +8,43 @@ package com.adyenreactnativesdk.component.dropin
 
 import com.adyen.checkout.dropin.DropInResult
 import com.adyen.checkout.dropin.SessionDropInResult
+import com.adyen.checkout.sessions.core.SessionPaymentResult
+import com.adyenreactnativesdk.component.base.ModuleException
+import com.adyenreactnativesdk.util.messaging.EventName
+import com.adyenreactnativesdk.util.messaging.MessageBus
+import com.adyenreactnativesdk.util.messaging.MockEmitter
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 class DropInCallbackHandlerTest {
   private var closedCount = 0
+  private var isHiddenByApp = false
+  private lateinit var mockEmitter: MockEmitter
   private lateinit var sut: DropInCallbackHandler
+
+  private val sessionPaymentResult =
+    SessionPaymentResult(
+      sessionId = "session123",
+      sessionData = "data",
+      sessionResult = "result",
+      resultCode = "Authorised",
+      order = null,
+    )
 
   @Before
   fun setUp() {
     closedCount = 0
-    sut = DropInCallbackHandler(onDropInClosed = { closedCount++ }) { null }
+    isHiddenByApp = false
+    mockEmitter = MockEmitter()
+    val messageBus = MessageBus(mockEmitter)
+    sut =
+      DropInCallbackHandler(
+        onDropInClosed = { closedCount++ },
+        isHiddenByApp = { isHiddenByApp },
+      ) { messageBus }
   }
 
   @Test
@@ -79,6 +104,95 @@ class DropInCallbackHandlerTest {
     sut.onDropInResult(result)
 
     // THEN
+    assertEquals(1, closedCount)
+  }
+
+  @Test
+  fun `finished advanced result sends COMPLETE_VOUCHER event`() {
+    // WHEN
+    sut.onDropInResult(DropInResult.Finished("finish_with_action"))
+
+    // THEN
+    assertEquals(1, mockEmitter.events.size)
+    assertEquals(EventName.COMPLETE_VOUCHER, mockEmitter.events[0].eventName)
+    val payload = mockEmitter.events[0].payload as JSONObject
+    assertEquals("PresentToShopper", payload.getString("resultCode"))
+  }
+
+  @Test
+  fun `cancelled advanced result sends ERROR event`() {
+    // WHEN
+    sut.onDropInResult(DropInResult.CancelledByUser())
+
+    // THEN
+    assertEquals(1, mockEmitter.errors.size)
+    assertEquals(EventName.ERROR, mockEmitter.errors[0].eventName)
+    assertTrue(mockEmitter.errors[0].error is ModuleException.Canceled)
+  }
+
+  @Test
+  fun `finished session result sends COMPLETE_SESSION event`() {
+    // WHEN
+    sut.onDropInResult(SessionDropInResult.Finished(sessionPaymentResult))
+
+    // THEN
+    assertEquals(1, mockEmitter.events.size)
+    assertEquals(EventName.COMPLETE_SESSION, mockEmitter.events[0].eventName)
+  }
+
+  @Test
+  fun `finished advanced result after hide sends no event`() {
+    // GIVEN
+    isHiddenByApp = true
+
+    // WHEN
+    sut.onDropInResult(DropInResult.Finished("Authorised"))
+
+    // THEN
+    assertTrue(mockEmitter.events.isEmpty())
+    assertTrue(mockEmitter.errors.isEmpty())
+    assertEquals(1, closedCount)
+  }
+
+  @Test
+  fun `failed advanced result after hide sends no event`() {
+    // GIVEN
+    isHiddenByApp = true
+
+    // WHEN
+    sut.onDropInResult(DropInResult.Error("Refused"))
+
+    // THEN
+    assertTrue(mockEmitter.events.isEmpty())
+    assertTrue(mockEmitter.errors.isEmpty())
+    assertEquals(1, closedCount)
+  }
+
+  @Test
+  fun `finished session result after hide sends no event`() {
+    // GIVEN
+    isHiddenByApp = true
+
+    // WHEN
+    sut.onDropInResult(SessionDropInResult.Finished(sessionPaymentResult))
+
+    // THEN
+    assertTrue(mockEmitter.events.isEmpty())
+    assertTrue(mockEmitter.errors.isEmpty())
+    assertEquals(1, closedCount)
+  }
+
+  @Test
+  fun `failed session result after hide sends no event`() {
+    // GIVEN
+    isHiddenByApp = true
+
+    // WHEN
+    sut.onDropInResult(SessionDropInResult.Error("reason"))
+
+    // THEN
+    assertTrue(mockEmitter.events.isEmpty())
+    assertTrue(mockEmitter.errors.isEmpty())
     assertEquals(1, closedCount)
   }
 }
