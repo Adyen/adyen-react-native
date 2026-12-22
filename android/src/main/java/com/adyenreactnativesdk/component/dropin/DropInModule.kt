@@ -43,6 +43,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
 
@@ -259,13 +260,19 @@ class DropInModule(
         0,
         true,
       )
-    val context = HeadlessJsTaskContext.getInstance(reactApplicationContext)
-    taskId?.let { context.finishTask(it) }
-    taskId = context.startTask(config)
+    // HeadlessJsTaskContext expects the UI thread; React methods run on the native modules thread.
+    UiThreadUtil.runOnUiThread {
+      val context = HeadlessJsTaskContext.getInstance(reactApplicationContext)
+      taskId?.let { context.finishTask(it) }
+      taskId = context.startTask(config)
+    }
   }
 
-  private fun stopBackgroundService() {
-    taskId?.let { HeadlessJsTaskContext.getInstance(reactApplicationContext).finishTask(it) }
+  internal fun stopBackgroundService() {
+    UiThreadUtil.runOnUiThread {
+      taskId?.let { HeadlessJsTaskContext.getInstance(reactApplicationContext).finishTask(it) }
+      taskId = null
+    }
   }
 
   companion object {
@@ -280,7 +287,11 @@ class DropInModule(
     var isInitialized = false
 
     fun register(activity: ActivityResultCaller) {
-      val callbackHandler = DropInCallbackHandler { AdyenPaymentPackage.messageBusOrNull() }
+      val callbackHandler =
+        DropInCallbackHandler(
+          // The React Native screen is resumed again, so JS timers run without the task.
+          onDropInClosed = { (currentModule as? DropInModule)?.stopBackgroundService() },
+        ) { AdyenPaymentPackage.messageBusOrNull() }
       dropInSessionLauncher =
         DropIn.registerForDropInResult(
           activity,
