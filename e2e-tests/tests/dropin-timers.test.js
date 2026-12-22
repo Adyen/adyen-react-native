@@ -14,8 +14,12 @@ async function waitForDropInActivity(driver, expectOpen) {
   const startTime = Date.now();
   let activity;
   while (Date.now() - startTime < WAIT_TIMEOUT_MS) {
+    // The activity name can be missing while one activity replaces another.
     activity = await driver.getCurrentActivity();
-    if (activity.includes(DROPIN_ACTIVITY) === expectOpen) {
+    if (
+      typeof activity === 'string' &&
+      activity.includes(DROPIN_ACTIVITY) === expectOpen
+    ) {
       return;
     }
     await driver.pause(POLL_INTERVAL_MS);
