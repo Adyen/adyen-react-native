@@ -1,6 +1,6 @@
 # E2E tests
 
-Appium/WebdriverIO tests that check the library in freshly generated React Native and Expo apps. Each run generates a fixture app from a project template, installs the packed library into it, builds it for iOS and Android, and checks that the Drop-in button renders without a React Native error screen.
+Appium/WebdriverIO tests that check the library in freshly generated React Native and Expo apps. Each run generates a fixture app from a project template, installs the packed library into it, builds it for iOS and Android, and checks that the Drop-in button renders without a React Native error screen and, on Android, that JS timers keep running while Drop-in is open.
 
 ## Layout
 
@@ -15,6 +15,11 @@ Appium/WebdriverIO tests that check the library in freshly generated React Nativ
 - `scripts/build-ios.sh`, `scripts/build-android.sh`: build and install the fixture app, start Metro, and run `run-appium.js`.
 
 To add a test, put it in `tests/`, select elements with `byTestId`, and call it from `run-appium.js`.
+
+## Tests
+
+- `tests/dropin-visible.test.js`: the Drop-in button renders without a React Native error screen.
+- `tests/dropin-timers.test.js` (Android only): opens Drop-in, keeps it open for 15 seconds, closes it with the back button, and checks that a JS timer in the fixture app kept ticking in the meantime. On Android the app's activity is paused while Drop-in is open, and React Native stops JS timers in a paused activity unless a headless task is running. A `fetch` call resolves through a timer, so stopped timers hang the payment request an app makes from `onSubmit`. The test makes no payment.
 
 ## CI
 
@@ -73,7 +78,7 @@ yarn add ./adyen-react-native.tgz
 yarn add -D webdriverio
 ```
 
-The Drop-in button test does not need real credentials. To inject a client key and public key into `secrets.js`, run `ADYEN_CLIENT_KEY=<key> ADYEN_PUBLIC_KEY=<key> bash ./inject_secrets.sh`.
+The tests make no payments, so the keys do not have to be real, but `AdyenCheckout` rejects the placeholder client key in `secrets.js` with a render error. Inject keys before you build: `ADYEN_CLIENT_KEY=<key> ADYEN_PUBLIC_KEY=<key> bash ./inject_secrets.sh`. A made-up client key in the valid format, such as `test_` followed by 32 letters or digits, is enough.
 
 Then, from the fixture app directory, build and test the app. Pass `expo` instead of `react-native` for an Expo fixture.
 
@@ -88,7 +93,7 @@ bash ./build-android.sh react-native
 
 The build scripts leave Metro running in the background and write its output to `metro.log`. On iOS, Appium also keeps running; its process ID is in `.appium.pid`.
 
-To run the test again without rebuilding, keep Metro running, make sure Appium is running on port 4723 (`build-android.sh` stops it when it exits), and run `run-appium.js` from the fixture app directory:
+To run the tests again without rebuilding, keep Metro running, make sure Appium is running on port 4723 (`build-android.sh` stops it when it exits), and run `run-appium.js` from the fixture app directory:
 
 ```sh
 # iOS (Expo fixtures use the bundle identifier com.testproject)
