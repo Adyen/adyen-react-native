@@ -1,5 +1,6 @@
 const { createDriver } = require('./helpers/driver');
 const { saveScreenshot, savePageSource } = require('./helpers/utils');
+const { testDropInKeepsTimersRunning } = require('./tests/dropin-timers.test');
 const { testDropInButtonVisible } = require('./tests/dropin-visible.test');
 
 (async () => {
@@ -12,6 +13,7 @@ const { testDropInButtonVisible } = require('./tests/dropin-visible.test');
 
   try {
     await testDropInButtonVisible(driver, isAndroid);
+    await testDropInKeepsTimersRunning(driver, isAndroid);
   } catch (error) {
     console.error('==> [Test] FAILURE: Test failed.');
     console.error(error);
