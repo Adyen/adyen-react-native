@@ -55,7 +55,8 @@ export type EventHandlerRefs = {
  *
  * @param nativeComponent - The native wrapper used for event subscription.
  * @param refs - Callback refs for event handlers.
- * @param viewId - When set, events are filtered by `data.viewId` (embedded component mode).
+ * @param viewId - When set, only events tagged with this `data.viewId` are handled (embedded component mode).
+ * When omitted, only untagged events are handled (modal flow mode).
  */
 export function startEventListeners(
   nativeComponent: AdyenEventListener & AdyenActionComponent,
@@ -74,9 +75,8 @@ export function startEventListeners(
     if (nativeComponent.isSupported(event)) {
       eventSubscriptions.push(
         eventEmitter.addListener(event, (rawData: any) => {
-          if (viewId) {
-            if (rawData?.viewId !== viewId) return;
-          }
+          // Embedded views tag their events with a viewId; modal flows emit them untagged.
+          if (rawData?.viewId !== viewId) return;
           handler(rawData as T);
         })
       );

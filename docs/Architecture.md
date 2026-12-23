@@ -41,7 +41,7 @@ src/
 │   ├── constants.ts                        # Error message constants
 │   ├── useAdyenCheckout.ts                 # Context hook for checkout state
 │   ├── useComponent.ts                     # Context hook for embedded component subscribe/unsubscribe
-│   └── useSubscriptionManager.ts           # Manages event subscriptions for embedded components
+│   └── useSubscriptionManager.ts           # Manages event subscriptions for modal flows and embedded components
 ├── plugin/                               # Expo config plugins
 │   ├── withAdyen.ts                        # Main plugin entry
 │   ├── withAdyenIos.ts                     # iOS-specific configuration
@@ -394,7 +394,7 @@ Each embedded view instance uses its **reactTag** (view ID) as the bus registrat
 - **Android**: `view.id.toString()` → `register(key, this)` + `TaggedEmitter(emitter, key)`
 - **iOS**: `self.tag` → `viewId` → `register(viewId:)`
 
-Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`.
+Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`. Listeners of modal flows have no key and ignore tagged events (see [Listener Ownership](#listener-ownership)).
 
 #### Android Embedded View Classes
 
@@ -665,6 +665,13 @@ if (nativeComponent.isSupported(Event.onSubmit)) {
   );
 }
 ```
+
+### Listener Ownership
+
+Every native event reaches JS through one global emitter keyed only by event name, so listeners are scoped on the JS side:
+
+- **Modal flows** (Drop-in, Instant, Google Pay, Apple Pay) emit untagged events and run one at a time. `useSubscriptionManager` keeps a single set of modal listeners for the whole app: `start()` removes the listeners of any earlier flow, including one started by another `AdyenCheckout`, before adding its own. Modal listeners ignore events that carry a `viewId`.
+- **Embedded views** emit events tagged with their `viewId`, and the listeners of each view handle only events with its own tag.
 
 ### Native Module Event Declaration
 
