@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 type TaskProvider = () => (data: unknown) => Promise<void>;
+
+const ANDROID_DROP_IN_MODULE = join(
+  __dirname,
+  '../../../../android/src/main/java/com/adyenreactnativesdk/component/dropin/DropInModule.kt'
+);
+const ANDROID_TASK_NAME_PATTERN = /const val TASK_NAME = "([^"]+)"/;
 
 const mockRegisterHeadlessTask =
   jest.fn<(taskKey: string, taskProvider: TaskProvider) => void>();
@@ -28,6 +36,11 @@ async function loadAdyenDropIn(os: 'android' | 'ios') {
   await import('../AdyenDropIn');
 }
 
+function readAndroidTaskName() {
+  const source = readFileSync(ANDROID_DROP_IN_MODULE, 'utf8');
+  return ANDROID_TASK_NAME_PATTERN.exec(source)?.[1];
+}
+
 describe('AdyenDropIn', () => {
   beforeEach(() => {
     mockRegisterHeadlessTask.mockClear();
@@ -40,6 +53,15 @@ describe('AdyenDropIn', () => {
     expect(mockRegisterHeadlessTask.mock.calls[0]?.[0]).toBe(
       'ADYEN_DROPIN_TASK'
     );
+  });
+
+  test('registers the task name that Android native code starts', async () => {
+    await loadAdyenDropIn('android');
+
+    const androidTaskName = readAndroidTaskName();
+
+    expect(androidTaskName).toBeDefined();
+    expect(mockRegisterHeadlessTask.mock.calls[0]?.[0]).toBe(androidTaskName);
   });
 
   test('keeps the Drop-in headless task pending', async () => {
