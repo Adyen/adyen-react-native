@@ -614,7 +614,7 @@ Android stops JS timers while the React Native activity is paused, and Drop-in r
 
 `DropInModule.open()` therefore starts a headless JS task named `ADYEN_DROPIN_TASK`, which keeps timers running. `modules/dropin/AdyenDropIn.ts` registers a task with the same name that never resolves. React Native 0.86 and newer finish a headless task at once when no JS task is registered for its name, so the name must match on both sides.
 
-Native code ends the task in `hide()` and when the Drop-in result arrives (`DropInCallbackHandler`), which also covers a Drop-in that the shopper cancelled.
+Native code ends the task in `hide()` and when the Drop-in result arrives (`DropInCallbackHandler`), which also covers a Drop-in that the shopper cancelled. The running task is tracked in the `DropInModule` companion and not through `currentModule`, because another module's `cleanup()` can clear `currentModule` while Drop-in is still open.
 
 ### Event Emission Differences
 

@@ -46,13 +46,12 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
+import java.lang.ref.WeakReference
 
 class DropInModule(
   reactContext: ReactApplicationContext?,
   messageBus: MessageBus,
 ) : BaseAddressModule(reactContext, messageBus) {
-  private var taskId: Int? = null
-
   private val integration: String
     get() = if (session != null) "session" else "advanced"
 
@@ -262,16 +261,7 @@ class DropInModule(
       )
     // HeadlessJsTaskContext expects the UI thread; React methods run on the native modules thread.
     UiThreadUtil.runOnUiThread {
-      val context = HeadlessJsTaskContext.getInstance(reactApplicationContext)
-      taskId?.let { context.finishTask(it) }
-      taskId = context.startTask(config)
-    }
-  }
-
-  internal fun stopBackgroundService() {
-    UiThreadUtil.runOnUiThread {
-      taskId?.let { HeadlessJsTaskContext.getInstance(reactApplicationContext).finishTask(it) }
-      taskId = null
+      startTask(HeadlessJsTaskContext.getInstance(reactApplicationContext), config)
     }
   }
 
@@ -286,11 +276,32 @@ class DropInModule(
     var storedPaymentMethodID: String? = null
     var isInitialized = false
 
+    // Kept here and not in the module, because the Drop-in result can arrive after `currentModule` was cleared.
+    // Used on the UI thread only. Weak, because React Native asks not to keep a HeadlessJsTaskContext alive.
+    private var runningTask: Pair<WeakReference<HeadlessJsTaskContext>, Int>? = null
+
+    internal fun startTask(
+      context: HeadlessJsTaskContext,
+      config: HeadlessJsTaskConfig,
+    ) {
+      finishRunningTask()
+      runningTask = WeakReference(context) to context.startTask(config)
+    }
+
+    internal fun finishRunningTask() {
+      runningTask?.let { (context, taskId) -> context.get()?.finishTask(taskId) }
+      runningTask = null
+    }
+
+    private fun stopBackgroundService() {
+      UiThreadUtil.runOnUiThread { finishRunningTask() }
+    }
+
     fun register(activity: ActivityResultCaller) {
       val callbackHandler =
         DropInCallbackHandler(
           // The React Native screen is resumed again, so JS timers run without the task.
-          onDropInClosed = { (currentModule as? DropInModule)?.stopBackgroundService() },
+          onDropInClosed = { stopBackgroundService() },
         ) { AdyenPaymentPackage.messageBusOrNull() }
       dropInSessionLauncher =
         DropIn.registerForDropInResult(
