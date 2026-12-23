@@ -28,7 +28,7 @@ package class BaseModuleSender: BaseModule {
     }
 
     @objc
-    override package func constantsToExport() -> [AnyHashable: Any]! {
+    override package func constantsToExport() -> [AnyHashable: Any] {
         ["supportedEvents": supportedEvents() ?? []]
     }
 

@@ -41,7 +41,7 @@ src/
 │   ├── constants.ts                        # Error message constants
 │   ├── useAdyenCheckout.ts                 # Context hook for checkout state
 │   ├── useComponent.ts                     # Context hook for embedded component subscribe/unsubscribe
-│   └── useSubscriptionManager.ts           # Manages event subscriptions for embedded components
+│   └── useSubscriptionManager.ts           # Manages event subscriptions for modal flows and embedded components
 ├── plugin/                               # Expo config plugins
 │   ├── withAdyen.ts                        # Main plugin entry
 │   ├── withAdyenIos.ts                     # iOS-specific configuration
@@ -394,7 +394,7 @@ Each embedded view instance uses its **reactTag** (view ID) as the bus registrat
 - **Android**: `view.id.toString()` → `register(key, this)` + `TaggedEmitter(emitter, key)`
 - **iOS**: `self.tag` → `viewId` → `register(viewId:)`
 
-Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`.
+Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`. Listeners of modal flows have no key and ignore tagged events (see [Listener Ownership](#listener-ownership)).
 
 Native view registration and JS event subscription have separate lifetimes. Replacing a listener must not unregister a mounted view or discard its pending address lookup. During unmount, the bus waits for both the last native view and the last JS subscription to go away before cleaning up, regardless of teardown order.
 
@@ -610,6 +610,14 @@ override func hide(_ success: NSNumber, event: NSDictionary) {
 }
 ```
 
+### Drop-in Keep-Alive Task (Android)
+
+Android stops JS timers while the React Native activity is paused, and Drop-in runs in its own activity. `fetch` resolves in a timer, so without help an app callback such as `onSubmit` cannot finish a request while Drop-in is open.
+
+`DropInModule.open()` therefore starts a headless JS task named `ADYEN_DROPIN_TASK`, which keeps timers running. `modules/dropin/AdyenDropIn.ts` registers a task with the same name that never resolves. React Native 0.86 and newer finish a headless task at once when no JS task is registered for its name, so the name must match on both sides.
+
+Native code ends the task in `hide()` and when the Drop-in result arrives (`DropInCallbackHandler`), which also covers a Drop-in that the shopper cancelled. The running task is tracked in the `DropInModule` companion and not through `currentModule`, because another module's `cleanup()` can clear `currentModule` while Drop-in is still open.
+
 ### Event Emission Differences
 
 | Aspect            | iOS                             | Android                           |
@@ -660,12 +668,19 @@ if (nativeComponent.isSupported(Event.onSubmit)) {
 }
 ```
 
+### Listener Ownership
+
+Every native event reaches JS through one global emitter keyed only by event name, so listeners are scoped on the JS side:
+
+- **Modal flows** (Drop-in, Instant, Google Pay, Apple Pay) emit untagged events and run one at a time. `useSubscriptionManager` keeps a single set of modal listeners for the whole app: `start()` removes the listeners of any earlier flow, including one started by another `AdyenCheckout`, before adding its own. Modal listeners ignore events that carry a `viewId`.
+- **Embedded views** emit events tagged with their `viewId`, and the listeners of each view handle only events with its own tag.
+
 ### Native Module Event Declaration
 
 **iOS** - Override `constantsToExport()` in `BaseModule.swift`:
 
 ```swift
-@objc override func constantsToExport() -> [AnyHashable: Any]! {
+@objc override func constantsToExport() -> [AnyHashable: Any] {
   ["supportedEvents": supportedEvents() ?? []]
 }
 ```
