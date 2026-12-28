@@ -398,6 +398,8 @@ Events are tagged with the reactTag and filtered on the JS side by `startEventLi
 
 Native view registration and JS event subscription have separate lifetimes. Replacing a listener must not unregister a mounted view or discard its pending address lookup. During unmount, the bus waits for both the last native view and the last JS subscription to go away before cleaning up, regardless of teardown order.
 
+That cleanup releases only what belongs to the views: the active module and component, and on iOS also the action handler and the presenters. It does not end the checkout session: the session belongs to `AdyenCheckout`, which can outlive its views, for example when the shopper leaves the card screen and opens it again. A view mounted later is still created for the same session. The bus overrides `endsSessionOnCleanup` (Android) / `endsSessionOnCleanUp` (iOS) to `false` for this.
+
 #### Android Embedded View Classes
 
 ```
@@ -542,6 +544,8 @@ Both platforms follow a consistent lifecycle for payment components:
 2. **Open** - Module sets `currentModule = self/this`, initializes component, presents UI
 3. **Events** - Native SDK callbacks are translated to JS events via emitter
 4. **Hide** - Cleanup resources, dismiss UI, clear static references
+
+The session ends when `SessionHelperModule.hide()` runs (called by the app or when `AdyenCheckout` unmounts) or when a modal module (Drop-in, Google Pay, Apple Pay, Instant) is hidden. An embedded view going away does not end it, see [Multi-Instance Support](#multi-instance-support).
 
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐

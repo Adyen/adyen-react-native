@@ -46,8 +46,11 @@ abstract class BaseModule(
     paymentMethodNames: Set<String>,
   ): PaymentMethod? = paymentMethodsResponse.paymentMethods?.firstOrNull { paymentMethodNames.contains(it.type) }
 
+  /** Whether [cleanup] also ends the checkout session. A module that does not own the session overrides this. */
+  protected open val endsSessionOnCleanup: Boolean = true
+
   protected fun cleanup() {
-    session = null
+    if (endsSessionOnCleanup) session = null
     currentModule = null
     AdyenCheckout.removeComponent()
   }
