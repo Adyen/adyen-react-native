@@ -338,7 +338,7 @@ BaseModule                                           # Base class for payment mo
                     │       - provideBalance/Order/PaymentMethods
                     │
                     └──► EmbeddedComponentBusModule  # Embedded component bus
-                            - consumers: Map<String, ComponentContract> (companion, keyed by reactTag)
+                            - consumers: Map<String, ComponentContract> (per module, keyed by reactTag)
                             - subscribe/unsubscribe (JS lifecycle)
                             - register/unregister (native view lifecycle)
                             - handle/update/confirm/hide (JS → native routing)
@@ -395,6 +395,8 @@ Each embedded view instance uses its **reactTag** (view ID) as the bus registrat
 - **iOS**: `self.tag` → `viewId` → `register(viewId:)`
 
 Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`. Listeners of modal flows have no key and ignore tagged events (see [Listener Ownership](#listener-ownership)).
+
+Native view registration and JS event subscription have separate lifetimes. Replacing a listener must not unregister a mounted view or discard its pending address lookup. During unmount, the bus waits for both the last native view and the last JS subscription to go away before cleaning up, regardless of teardown order.
 
 #### Android Embedded View Classes
 
@@ -713,4 +715,3 @@ override fun getConstants(): MutableMap<String, Any> =
 | ---------------- | ---------------- | ------------------------------------ |
 | `onLayoutChange` | `CardView`       | Embedded view size changed (w × h)   |
 | `onButtonPress`  | `PlatformPayView`| Pay button tapped                    |
-

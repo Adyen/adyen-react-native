@@ -46,6 +46,12 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     func unregister(viewId: String) {
+        guard delegates[viewId] != nil else { return }
+        removeRegistration(viewId: viewId)
+        cleanUpIfIdle()
+    }
+
+    private func removeRegistration(viewId: String) {
         delegates.removeValue(forKey: viewId)
         lookupHandlers.removeValue(forKey: viewId)
         lookupCompletionHandlers.removeValue(forKey: viewId)
@@ -137,9 +143,12 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func performUnsubscribe(_ viewId: String) {
-        subscribedViews.remove(viewId)
-        unregister(viewId: viewId)
-        if subscribedViews.isEmpty {
+        guard subscribedViews.remove(viewId) != nil else { return }
+        cleanUpIfIdle()
+    }
+
+    private func cleanUpIfIdle() {
+        if subscribedViews.isEmpty, delegates.isEmpty {
             performCleanUp()
         }
     }
@@ -184,7 +193,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func performHide(_ viewId: String, success: NSNumber) {
-        unregister(viewId: viewId)
+        removeRegistration(viewId: viewId)
         if delegates.isEmpty {
             dismiss(success.boolValue)
         }
