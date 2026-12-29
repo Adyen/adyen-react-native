@@ -37,7 +37,7 @@ You can integrate with Adyen React Native in two ways:
 ## Requirements
 
 - React Native 0.79 or newer, or Expo SDK 54 or newer.
-- On Android: Kotlin 2.3 (2.2.20 on Expo SDK 54), Android API 36 and Android Gradle plugin 8.9.1, required by Adyen Android SDK 5.22.0. See [Compatibility](docs/Compatibility.md#adyen-android-sdk-5220-kotlin-and-android-sdk-requirements) for the values per React Native and Expo version.
+- **Android:** Starting with `@adyen/react-native` 2.14.0, build your app with `compileSdkVersion` 36 or newer and Android Gradle plugin 8.9.1 or newer. Use Kotlin Gradle plugin 2.3.0 (2.2.20 on Expo SDK 54). If your build already meets these requirements, no changes are needed. See [Android build requirements](docs/Compatibility.md#android-build-requirements) for settings by React Native or Expo version.
 - An [Adyen test account](https://www.adyen.com/signup), an [API key](https://docs.adyen.com/development-resources/how-to-get-the-api-key) and a [client key](https://docs.adyen.com/development-resources/client-side-authentication#get-your-client-key).
 
 # Installation
