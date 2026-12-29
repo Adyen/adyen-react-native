@@ -41,7 +41,7 @@ src/
 │   ├── constants.ts                        # Error message constants
 │   ├── useAdyenCheckout.ts                 # Context hook for checkout state
 │   ├── useComponent.ts                     # Context hook for embedded component subscribe/unsubscribe
-│   └── useSubscriptionManager.ts           # Manages event subscriptions for embedded components
+│   └── useSubscriptionManager.ts           # Manages event subscriptions for modal flows and embedded components
 ├── plugin/                               # Expo config plugins
 │   ├── withAdyen.ts                        # Main plugin entry
 │   ├── withAdyenIos.ts                     # iOS-specific configuration
@@ -338,7 +338,7 @@ BaseModule                                           # Base class for payment mo
                     │       - provideBalance/Order/PaymentMethods
                     │
                     └──► EmbeddedComponentBusModule  # Embedded component bus
-                            - consumers: Map<String, ComponentContract> (companion, keyed by reactTag)
+                            - consumers: Map<String, ComponentContract> (per module, keyed by reactTag)
                             - subscribe/unsubscribe (JS lifecycle)
                             - register/unregister (native view lifecycle)
                             - handle/update/confirm/hide (JS → native routing)
@@ -394,7 +394,12 @@ Each embedded view instance uses its **reactTag** (view ID) as the bus registrat
 - **Android**: `view.id.toString()` → `register(key, this)` + `TaggedEmitter(emitter, key)`
 - **iOS**: `self.tag` → `viewId` → `register(viewId:)`
 
-Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`.
+Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`. Listeners of modal flows have no key and ignore tagged events (see [Listener Ownership](#listener-ownership)).
+
+Native view registration and JS event subscription have separate lifetimes. Replacing a listener must not unregister a mounted view or discard its pending address lookup. During unmount, the bus waits for both the last native view and the last JS subscription to go away before cleaning up, regardless of teardown order.
+That cleanup releases only what belongs to the views: the active module and component, and on iOS also the action handler and the presenters. It does not end the checkout session: the session belongs to `AdyenCheckout`, which can outlive its views, for example when the shopper leaves the card screen and opens it again. A view mounted later is still created for the same session. The bus overrides `endsSessionOnCleanup` (Android) / `endsSessionOnCleanUp` (iOS) to `false` for this.
+
+Commands and asynchronous replies have different routing rules. A `handle` command without a registered view reports `noConsumer` on Android or `componentNotRegistered` on iOS. Advanced flow errors include the originating `viewId`; Sessions errors use the session handler. Late `update` and `confirm` replies for a disposed view are ignored in both flows.
 
 #### Android Embedded View Classes
 
@@ -541,6 +546,8 @@ Both platforms follow a consistent lifecycle for payment components:
 3. **Events** - Native SDK callbacks are translated to JS events via emitter
 4. **Hide** - Cleanup resources, dismiss UI, clear static references
 
+The session ends when `SessionHelperModule.hide()` runs (called by the app or when `AdyenCheckout` unmounts) or when a modal module (Drop-in, Google Pay, Apple Pay, Instant) is hidden. An embedded view going away does not end it, see [Multi-Instance Support](#multi-instance-support).
+
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
 │   Session   │────►│    Open     │────►│   Events    │────►│    Hide     │
@@ -614,7 +621,7 @@ Android stops JS timers while the React Native activity is paused, and Drop-in r
 
 `DropInModule.open()` therefore starts a headless JS task named `ADYEN_DROPIN_TASK`, which keeps timers running. `modules/dropin/AdyenDropIn.ts` registers a task with the same name that never resolves. React Native 0.86 and newer finish a headless task at once when no JS task is registered for its name, so the name must match on both sides.
 
-Native code ends the task in `hide()` and when the Drop-in result arrives (`DropInCallbackHandler`), which also covers a Drop-in that the shopper cancelled.
+Native code ends the task in `hide()` and when the Drop-in result arrives (`DropInCallbackHandler`), which also covers a Drop-in that the shopper cancelled. The running task is tracked in the `DropInModule` companion and not through `currentModule`, because another module's `cleanup()` can clear `currentModule` while Drop-in is still open.
 
 ### Drop-in Result After `hide` (Android)
 
@@ -674,6 +681,13 @@ if (nativeComponent.isSupported(Event.onSubmit)) {
 }
 ```
 
+### Listener Ownership
+
+Every native event reaches JS through one global emitter keyed only by event name, so listeners are scoped on the JS side:
+
+- **Modal flows** (Drop-in, Instant, Google Pay, Apple Pay) emit untagged events and run one at a time. `useSubscriptionManager` keeps a single set of modal listeners for the whole app: `start()` removes the listeners of any earlier flow, including one started by another `AdyenCheckout`, before adding its own. Modal listeners ignore events that carry a `viewId`.
+- **Embedded views** emit events tagged with their `viewId`, and the listeners of each view handle only events with its own tag.
+
 ### Native Module Event Declaration
 
 **iOS** - Override `constantsToExport()` in `BaseModule.swift`:
@@ -714,4 +728,3 @@ override fun getConstants(): MutableMap<String, Any> =
 | ---------------- | ---------------- | ------------------------------------ |
 | `onLayoutChange` | `CardView`       | Embedded view size changed (w × h)   |
 | `onButtonPress`  | `PlatformPayView`| Pay button tapped                    |
-

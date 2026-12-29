@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { type EmitterSubscription } from 'react-native';
+import type { AdyenActionComponent } from '../core';
 import { EmbeddedComponentBus } from '../modules/embedded/EmbeddedComponentBus';
 import { EmbeddedComponentProxy } from '../modules/embedded/EmbeddedComponentProxy';
 import {
@@ -7,45 +8,45 @@ import {
   type EventHandlerRefs,
 } from '../components/utils/startEventListeners';
 import type { AdyenComponentContextType } from './useComponent';
-import type {
-  EventListenerWrapper,
-  NativeModuleWithConstants,
-} from '../modules/base/EventListenerWrapper';
+import type { AdyenEventListener } from '../modules/base/EventListenerWrapper';
 
 type ComponentSubscriptionManager = AdyenComponentContextType & {
-  removeEventListeners: <T extends NativeModuleWithConstants>(
-    nativeComponent: EventListenerWrapper<T>
-  ) => void;
-  storeEventListeners: <T extends NativeModuleWithConstants>(
-    nativeComponent: EventListenerWrapper<T>,
-    listeners: EmitterSubscription[]
+  /** Start listening to a modal payment flow, replacing the listeners of any earlier one. */
+  startModalListeners: (
+    nativeComponent: AdyenEventListener & AdyenActionComponent
   ) => void;
 };
+
+/**
+ * Listeners of the most recently started modal payment flow, shared by every `AdyenCheckout`.
+ * Native modules run one modal flow at a time and emit its events untagged on an emitter
+ * common to all of them, so listeners left over from an earlier flow would receive them too.
+ */
+let activeModalListeners: EmitterSubscription[] = [];
+
+function removeActiveModalListeners() {
+  activeModalListeners.forEach((s) => s.remove());
+  activeModalListeners = [];
+}
 
 export function useSubscriptionManager(
   eventHandlerRefs: EventHandlerRefs
 ): ComponentSubscriptionManager {
   const subscriptions = useRef<Map<string, EmitterSubscription[]>>(new Map());
-
-  const removeEventListeners = useCallback(
-    <T extends NativeModuleWithConstants>(
-      nativeComponent: EventListenerWrapper<T>
-    ) => {
-      const listeners = subscriptions.current.get(nativeComponent.name) ?? [];
-      listeners.forEach((s: EmitterSubscription) => s.remove());
-      subscriptions.current.delete(nativeComponent.name);
-    },
-    []
+  const ownModalListeners = useRef<EmitterSubscription[] | undefined>(
+    undefined
   );
 
-  const storeEventListeners = useCallback(
-    <T extends NativeModuleWithConstants>(
-      nativeComponent: EventListenerWrapper<T>,
-      listeners: EmitterSubscription[]
-    ) => {
-      subscriptions.current.set(nativeComponent.name, listeners);
+  const startModalListeners = useCallback(
+    (nativeComponent: AdyenEventListener & AdyenActionComponent) => {
+      removeActiveModalListeners();
+      activeModalListeners = startEventListeners(
+        nativeComponent,
+        eventHandlerRefs
+      );
+      ownModalListeners.current = activeModalListeners;
     },
-    []
+    [eventHandlerRefs]
   );
 
   const subscribe = useCallback(
@@ -72,6 +73,12 @@ export function useSubscriptionManager(
       EmbeddedComponentBus.unsubscribe(viewId);
     });
     subscriptions.current.clear();
+
+    // A later checkout may own the active listeners by now; leave those in place.
+    if (ownModalListeners.current === activeModalListeners) {
+      removeActiveModalListeners();
+    }
+    ownModalListeners.current = undefined;
   }
 
   useEffect(() => cleanup, []);
@@ -79,7 +86,6 @@ export function useSubscriptionManager(
   return {
     subscribe,
     unsubscribe,
-    removeEventListeners,
-    storeEventListeners,
+    startModalListeners,
   };
 }

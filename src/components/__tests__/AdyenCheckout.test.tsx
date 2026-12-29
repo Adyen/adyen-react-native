@@ -34,8 +34,7 @@ jest.mock('../../hooks/useSubscriptionManager', () => ({
   useSubscriptionManager: jest.fn(() => ({
     subscribe: jest.fn(),
     unsubscribe: jest.fn(),
-    removeEventListeners: jest.fn(),
-    storeEventListeners: jest.fn(),
+    startModalListeners: jest.fn(),
   })),
 }));
 

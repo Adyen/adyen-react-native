@@ -41,6 +41,44 @@ final class ThreadingSafetyTests: XCTestCase {
         XCTAssertNil(BaseModule.currentPresenter)
     }
 
+    @MainActor
+    func test_embeddedResubscription_preservesTheMountedViewAndItsCheckout() {
+        let bus = EmbeddedComponentBusModule()
+        BaseModule.currentModule = bus
+        _ = bus.register(viewId: "card")
+        var received = false
+        bus.storeLookupHandler(for: "card") { _ in received = true }
+        bus.subscribe("card")
+        bus.unsubscribe("card")
+        bus.subscribe("card")
+        bus.update("card", results: [])
+
+        XCTAssertTrue(received)
+        XCTAssertTrue(BaseModule.currentModule === bus)
+        bus.unsubscribe("card")
+        XCTAssertTrue(BaseModule.currentModule === bus)
+        bus.unregister(viewId: "card")
+        XCTAssertNil(BaseModule.currentModule)
+    }
+
+    @MainActor
+    func test_embeddedDisposal_waitsForLastSubscription() {
+        let bus = EmbeddedComponentBusModule()
+        BaseModule.currentModule = bus
+        _ = bus.register(viewId: "card")
+        bus.subscribe("card")
+        bus.unregister(viewId: "card")
+        XCTAssertTrue(BaseModule.currentModule === bus)
+        bus.unsubscribe("card")
+        XCTAssertNil(BaseModule.currentModule)
+    }
+
+    func test_embeddedBusCleanUp_leavesTheSessionToTheCheckout() {
+        XCTAssertFalse(EmbeddedComponentBusModule().endsSessionOnCleanUp)
+        XCTAssertTrue(SessionHelperModule().endsSessionOnCleanUp)
+        XCTAssertTrue(TestableBaseModule().endsSessionOnCleanUp)
+    }
+
     func test_embeddedComponentBusUnsubscribe_fromBackgroundThread_dismissesPresenterOnMainThread() {
         // GIVEN an EmbeddedComponentBusModule with a subscribed, presented view
         let expectation = expectation(description: "Presenter should be dismissed")
@@ -246,6 +284,22 @@ final class ThreadingSafetyTests: XCTestCase {
         wait(for: [expectation], timeout: 1.0)
         XCTAssertGreaterThanOrEqual(emitter.eventCount, 1)
         XCTAssertTrue(emitter.sentOnMainThread)
+        XCTAssertEqual(emitter.viewId, "card-view")
+    }
+
+    @MainActor
+    func test_lateAddressReplies_doNotFailAnotherView() {
+        let bus = EmbeddedComponentBusModule()
+        let emitter = MockEmitter()
+        bus.emitterOverride = emitter
+        _ = bus.register(viewId: "active")
+        _ = bus.register(viewId: "removed")
+        bus.storeLookupHandler(for: "removed") { _ in XCTFail("Disposed lookup handler called") }
+        bus.storeLookupCompletionHandler(for: "removed") { _ in XCTFail("Disposed completion called") }
+        bus.unregister(viewId: "removed")
+        bus.update("removed", results: [])
+        bus.confirm("removed", success: false, address: [:])
+        XCTAssertTrue(emitter.events.isEmpty)
     }
 
     func test_embeddedComponentBusHide_fromBackgroundThread_dismissesPresenterOnMainThread() {
@@ -330,6 +384,9 @@ final class ThreadingSafetyTests: XCTestCase {
         // THEN a failure event is emitted
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             XCTAssertEqual(emitter.eventCount(named: EventName.fail.rawValue), 1)
+            let body = emitter.events.first?.body as? [String: Any]
+            XCTAssertEqual(body?["viewId"] as? String, "card-view")
+            XCTAssertEqual(body?["errorCode"] as? String, "componentNotRegistered")
             expectation.fulfill()
         }
 
@@ -353,6 +410,8 @@ final class ThreadingSafetyTests: XCTestCase {
         // THEN a failure event is emitted
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             XCTAssertEqual(emitter.eventCount(named: EventName.fail.rawValue), 1)
+            let body = emitter.events.first?.body as? [String: Any]
+            XCTAssertEqual(body?["viewId"] as? String, "card-view")
             expectation.fulfill()
         }
 
@@ -392,11 +451,13 @@ private final class TestableBaseModule: BaseModule {
 }
 
 private final class ThreadTrackingEmitter: EventEmitter {
+    private(set) var viewId: String?
     private(set) var eventCount = 0
     private(set) var sentOnMainThread = false
     var onSend: (() -> Void)?
 
     func send(event: EventName, body: Any?) {
+        viewId = (body as? [String: Any])?["viewId"] as? String
         eventCount += 1
         sentOnMainThread = Thread.isMainThread
         onSend?()

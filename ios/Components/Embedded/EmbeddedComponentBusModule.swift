@@ -28,6 +28,12 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     private var lookupHandlers: [String: ([LookupAddressModel]) -> Void] = [:]
     private var lookupCompletionHandlers: [String: (Result<PostalAddress, Error>) -> Void] = [:]
 
+    /// The session belongs to the checkout and outlives the views: a view mounted after the last one
+    /// went away must still be created for the same session.
+    override var endsSessionOnCleanUp: Bool {
+        false
+    }
+
     override package func supportedEvents() -> [String]! {
         super.supportedEvents() + EventName.cardEvents.map(\.rawValue)
     }
@@ -46,6 +52,17 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     func unregister(viewId: String) {
+        guard delegates[viewId] != nil else { return }
+        removeRegistration(viewId: viewId)
+        cleanUpIfIdle()
+    }
+
+    func registrationFailed(_ proxy: EmbeddedComponentDelegateProxy, error: Error) {
+        removeRegistration(viewId: proxy.viewId)
+        proxy.sendError(error: error)
+    }
+
+    private func removeRegistration(viewId: String) {
         delegates.removeValue(forKey: viewId)
         lookupHandlers.removeValue(forKey: viewId)
         lookupCompletionHandlers.removeValue(forKey: viewId)
@@ -137,9 +154,12 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func performUnsubscribe(_ viewId: String) {
-        subscribedViews.remove(viewId)
-        unregister(viewId: viewId)
-        if subscribedViews.isEmpty {
+        guard subscribedViews.remove(viewId) != nil else { return }
+        cleanUpIfIdle()
+    }
+
+    private func cleanUpIfIdle() {
+        if subscribedViews.isEmpty, delegates.isEmpty {
             performCleanUp()
         }
     }
@@ -147,7 +167,8 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     private func performHandle(_ viewId: String, action actionDict: NSDictionary?) {
         guard let actionDict else { return }
         guard let handler = actionHandler, let proxy = delegates[viewId] else {
-            sendError(error: ModuleException.componentNotRegistered(viewId))
+            let target = delegates[viewId] ?? EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
+            target.sendError(error: ModuleException.componentNotRegistered(viewId))
             return
         }
         do {
@@ -155,7 +176,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
             handler.delegate = proxy
             handler.handle(action)
         } catch {
-            sendError(error: error)
+            proxy.sendError(error: error)
         }
     }
 
@@ -184,7 +205,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     }
 
     private func performHide(_ viewId: String, success: NSNumber) {
-        unregister(viewId: viewId)
+        removeRegistration(viewId: viewId)
         if delegates.isEmpty {
             dismiss(success.boolValue)
         }
