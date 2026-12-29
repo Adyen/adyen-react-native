@@ -14,9 +14,9 @@ If your Podfile has a test target with `inherit! :complete` (for example `target
 
 For React Native 0.87.1 and newer apps that use SPM ([switching to SPM](https://reactnative.dev/blog/2026/08/11/react-native-0.87#experimental-swift-package-manager-support-for-ios)). Expo apps use [CocoaPods](#ios-cocoapods). Run `npx react-native spm` after a fresh clone and in CI. Building the app downloads the Adyen iOS packages from GitHub.
 
-## Adyen Android SDK 5.23.0: Kotlin and Android SDK requirements
+## Android build requirements
 
-Your Android app must build with:
+Starting with `@adyen/react-native` 2.14.0, your Android app must build with:
 
 - Kotlin Gradle plugin 2.3.0 (2.2.20 on Expo SDK 54).
 - `compileSdkVersion` 36 or newer. Otherwise `:app:checkDebugAarMetadata` fails with "requires libraries and applications that depend on it to compile against version 36 or later of the Android APIs".
