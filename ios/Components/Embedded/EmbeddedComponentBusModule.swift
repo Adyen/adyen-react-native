@@ -57,6 +57,11 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
         cleanUpIfIdle()
     }
 
+    func registrationFailed(_ proxy: EmbeddedComponentDelegateProxy, error: Error) {
+        removeRegistration(viewId: proxy.viewId)
+        proxy.sendError(error: error)
+    }
+
     private func removeRegistration(viewId: String) {
         delegates.removeValue(forKey: viewId)
         lookupHandlers.removeValue(forKey: viewId)
@@ -162,7 +167,8 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     private func performHandle(_ viewId: String, action actionDict: NSDictionary?) {
         guard let actionDict else { return }
         guard let handler = actionHandler, let proxy = delegates[viewId] else {
-            sendError(error: ModuleException.componentNotRegistered(viewId))
+            let target = delegates[viewId] ?? EmbeddedComponentDelegateProxy(viewId: viewId, bus: self)
+            target.sendError(error: ModuleException.componentNotRegistered(viewId))
             return
         }
         do {
@@ -170,7 +176,7 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
             handler.delegate = proxy
             handler.handle(action)
         } catch {
-            sendError(error: error)
+            proxy.sendError(error: error)
         }
     }
 

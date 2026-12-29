@@ -397,8 +397,9 @@ Each embedded view instance uses its **reactTag** (view ID) as the bus registrat
 Events are tagged with the reactTag and filtered on the JS side by `startEventListeners`, which checks `rawData.viewId === key`. Listeners of modal flows have no key and ignore tagged events (see [Listener Ownership](#listener-ownership)).
 
 Native view registration and JS event subscription have separate lifetimes. Replacing a listener must not unregister a mounted view or discard its pending address lookup. During unmount, the bus waits for both the last native view and the last JS subscription to go away before cleaning up, regardless of teardown order.
-
 That cleanup releases only what belongs to the views: the active module and component, and on iOS also the action handler and the presenters. It does not end the checkout session: the session belongs to `AdyenCheckout`, which can outlive its views, for example when the shopper leaves the card screen and opens it again. A view mounted later is still created for the same session. The bus overrides `endsSessionOnCleanup` (Android) / `endsSessionOnCleanUp` (iOS) to `false` for this.
+
+Commands and asynchronous replies have different routing rules. A `handle` command without a registered view reports `noConsumer` on Android or `componentNotRegistered` on iOS. Advanced flow errors include the originating `viewId`; Sessions errors use the session handler. Late `update` and `confirm` replies for a disposed view are ignored in both flows.
 
 #### Android Embedded View Classes
 
