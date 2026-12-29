@@ -13,6 +13,7 @@ import com.adyen.checkout.dropin.DropInResult
 import com.adyen.checkout.dropin.DropInResultContract
 import com.adyen.checkout.dropin.SessionDropInResult
 import com.adyen.checkout.dropin.SessionDropInResultContract
+import com.adyen.checkout.sessions.core.SessionPaymentResult
 import com.adyenreactnativesdk.AdyenPaymentPackage
 import com.adyenreactnativesdk.component.base.BaseModule
 import com.adyenreactnativesdk.component.base.ModuleException
@@ -46,6 +47,15 @@ class DropInModuleTest {
   private val emitter = MockEmitter()
   private val module = DropInModule(null, MessageBus(emitter))
 
+  private val sessionPaymentResult =
+    SessionPaymentResult(
+      sessionId = "session123",
+      sessionData = "data",
+      sessionResult = "result",
+      resultCode = "Authorised",
+      order = null,
+    )
+
   private lateinit var advancedCallback: ActivityResultCallback<DropInResult?>
   private lateinit var sessionCallback: ActivityResultCallback<SessionDropInResult?>
 
@@ -64,6 +74,7 @@ class DropInModuleTest {
     DropInModule.isHiddenByApp = false
     DropInModule.advancedService = null
     BaseModule.currentModule = null
+    BaseModule.session = null
     injectMessageBus(null)
   }
 
@@ -165,6 +176,20 @@ class DropInModuleTest {
 
     // THEN
     assertTrue(emitter.events.isEmpty())
+    assertTrue(emitter.errors.isEmpty())
+  }
+
+  @Test
+  fun `session result after hide reaches the app`() {
+    // GIVEN
+    BaseModule.session = mock()
+    module.hide(true, null)
+
+    // WHEN
+    sessionCallback.onActivityResult(SessionDropInResult.Finished(sessionPaymentResult))
+
+    // THEN
+    assertEquals(EventName.COMPLETE_SESSION, emitter.events.single().eventName)
     assertTrue(emitter.errors.isEmpty())
   }
 

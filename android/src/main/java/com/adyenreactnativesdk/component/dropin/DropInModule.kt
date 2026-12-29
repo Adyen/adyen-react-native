@@ -309,7 +309,7 @@ class DropInModule(
         DropInCallbackHandler(
           // The React Native screen is resumed again, so JS timers run without the task.
           onDropInClosed = { stopBackgroundService() },
-          // The app has handled the payment outcome before it calls `hide()`,
+          // Advanced flow: the app has handled the payment outcome before it calls `hide()`,
           // so the result of the closing Drop-in must not reach it as a second event.
           isHiddenByApp = { isHiddenByApp },
         ) { AdyenPaymentPackage.messageBusOrNull() }

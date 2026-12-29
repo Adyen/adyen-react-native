@@ -631,6 +631,8 @@ Without this rule `hide(true)` would be followed by `onComplete` with `PresentTo
 
 A voucher is different: Drop-in closes on its own, before the app calls `hide()`, so that result still reaches `onComplete` as `PresentToShopper`.
 
+The rule applies to the Advanced flow only. In the Sessions flow `hide()` does not close Drop-in, so a result that arrives after `hide()` is not caused by it. It can be a payment the shopper completed afterwards, and it always reaches the app.
+
 ### Event Emission Differences
 
 | Aspect            | iOS                             | Android                           |

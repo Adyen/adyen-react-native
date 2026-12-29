@@ -169,7 +169,7 @@ class DropInCallbackHandlerTest {
   }
 
   @Test
-  fun `finished session result after hide sends no event`() {
+  fun `finished session result after hide sends COMPLETE_SESSION event`() {
     // GIVEN
     isHiddenByApp = true
 
@@ -177,13 +177,13 @@ class DropInCallbackHandlerTest {
     sut.onDropInResult(SessionDropInResult.Finished(sessionPaymentResult))
 
     // THEN
-    assertTrue(mockEmitter.events.isEmpty())
+    assertEquals(EventName.COMPLETE_SESSION, mockEmitter.events.single().eventName)
     assertTrue(mockEmitter.errors.isEmpty())
     assertEquals(1, closedCount)
   }
 
   @Test
-  fun `failed session result after hide sends no event`() {
+  fun `failed session result after hide sends SESSION_ERROR event`() {
     // GIVEN
     isHiddenByApp = true
 
@@ -192,7 +192,7 @@ class DropInCallbackHandlerTest {
 
     // THEN
     assertTrue(mockEmitter.events.isEmpty())
-    assertTrue(mockEmitter.errors.isEmpty())
+    assertEquals(EventName.SESSION_ERROR, mockEmitter.errors.single().eventName)
     assertEquals(1, closedCount)
   }
 }

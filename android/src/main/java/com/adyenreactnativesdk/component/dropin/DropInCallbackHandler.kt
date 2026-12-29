@@ -29,7 +29,8 @@ class DropInCallbackHandler(
 
   override fun onDropInResult(sessionDropInResult: SessionDropInResult?) {
     onDropInClosed()
-    if (isHiddenByApp()) return
+    // No `isHiddenByApp` check: `hide()` does not close a Sessions Drop-in, so its result is
+    // never caused by `hide()` and can be a payment the shopper completed afterwards.
     val messageBus = getMessageBus() ?: return
     when (sessionDropInResult) {
       is SessionDropInResult.CancelledByUser -> messageBus.onSessionException(ModuleException.Canceled())
