@@ -28,6 +28,12 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     private var lookupHandlers: [String: ([LookupAddressModel]) -> Void] = [:]
     private var lookupCompletionHandlers: [String: (Result<PostalAddress, Error>) -> Void] = [:]
 
+    /// The session belongs to the checkout and outlives the views: a view mounted after the last one
+    /// went away must still be created for the same session.
+    override var endsSessionOnCleanUp: Bool {
+        false
+    }
+
     override package func supportedEvents() -> [String]! {
         super.supportedEvents() + EventName.cardEvents.map(\.rawValue)
     }

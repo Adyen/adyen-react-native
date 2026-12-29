@@ -49,6 +49,11 @@ package class BaseModule: RCTEventEmitter {
 
     internal var currentComponent: Component?
 
+    /// Whether `cleanUp()` also ends the checkout session. A module that does not own the session overrides this.
+    internal var endsSessionOnCleanUp: Bool {
+        true
+    }
+
     #if DEBUG
         override package func invalidate() {
             super.invalidate()
@@ -155,7 +160,9 @@ package class BaseModule: RCTEventEmitter {
     }
 
     private func performCleanUp() {
-        BaseModule.session = nil
+        if endsSessionOnCleanUp {
+            BaseModule.session = nil
+        }
         BaseModule.currentModule = nil
         currentComponent = nil
 

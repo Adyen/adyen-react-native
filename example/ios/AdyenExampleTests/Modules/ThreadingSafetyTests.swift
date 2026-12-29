@@ -73,6 +73,12 @@ final class ThreadingSafetyTests: XCTestCase {
         XCTAssertNil(BaseModule.currentModule)
     }
 
+    func test_embeddedBusCleanUp_leavesTheSessionToTheCheckout() {
+        XCTAssertFalse(EmbeddedComponentBusModule().endsSessionOnCleanUp)
+        XCTAssertTrue(SessionHelperModule().endsSessionOnCleanUp)
+        XCTAssertTrue(TestableBaseModule().endsSessionOnCleanUp)
+    }
+
     func test_embeddedComponentBusUnsubscribe_fromBackgroundThread_dismissesPresenterOnMainThread() {
         // GIVEN an EmbeddedComponentBusModule with a subscribed, presented view
         let expectation = expectation(description: "Presenter should be dismissed")
