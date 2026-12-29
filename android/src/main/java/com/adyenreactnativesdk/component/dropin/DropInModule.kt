@@ -82,6 +82,7 @@ class DropInModule(
     paymentMethodsData: ReadableMap?,
     configuration: ReadableMap,
   ) {
+    isHiddenByApp = false
     if (!isInitialized) {
       return sendError(ModuleException.NoActivity())
     }
@@ -131,6 +132,7 @@ class DropInModule(
     success: Boolean,
     message: ReadableMap?,
   ) {
+    isHiddenByApp = true
     if (session == null) {
       proxyHideDropInCommand(success, message)
     }
@@ -276,6 +278,11 @@ class DropInModule(
     var storedPaymentMethodID: String? = null
     var isInitialized = false
 
+    // True from `hide()` until the next `open()`. Not derived from `currentModule`, which another
+    // module's cleanup can clear while Drop-in is still open.
+    @Volatile
+    internal var isHiddenByApp = false
+
     // Kept here and not in the module, because the Drop-in result can arrive after `currentModule` was cleared.
     // Used on the UI thread only. Weak, because React Native asks not to keep a HeadlessJsTaskContext alive.
     private var runningTask: Pair<WeakReference<HeadlessJsTaskContext>, Int>? = null
@@ -302,9 +309,9 @@ class DropInModule(
         DropInCallbackHandler(
           // The React Native screen is resumed again, so JS timers run without the task.
           onDropInClosed = { stopBackgroundService() },
-          // `hide()` clears `currentModule`. The app has handled the payment outcome by then,
+          // The app has handled the payment outcome before it calls `hide()`,
           // so the result of the closing Drop-in must not reach it as a second event.
-          isHiddenByApp = { currentModule !is DropInModule },
+          isHiddenByApp = { isHiddenByApp },
         ) { AdyenPaymentPackage.messageBusOrNull() }
       dropInSessionLauncher =
         DropIn.registerForDropInResult(

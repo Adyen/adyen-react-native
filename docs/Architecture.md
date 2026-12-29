@@ -625,7 +625,7 @@ Native code ends the task in `hide()` and when the Drop-in result arrives (`Drop
 
 ### Drop-in Result After `hide` (Android)
 
-The Android Drop-in reports its result when its activity closes. In the Advanced flow that is after the app called `hide()`, because `hide()` is what closes Drop-in. The app has handled the payment outcome by then, so `DropInCallbackHandler` ignores a result that arrives after `hide()`. It recognises this by `currentModule`, which `open()` sets and `hide()` clears.
+The Android Drop-in reports its result when its activity closes. In the Advanced flow that is after the app called `hide()`, because `hide()` is what closes Drop-in. The app has handled the payment outcome by then, so `DropInCallbackHandler` ignores a result that arrives after `hide()`. It recognises this by a flag in the `DropInModule` companion, which `hide()` sets and the next `open()` clears. Like the keep-alive task, the flag does not rely on `currentModule`: another module's `cleanup()` can clear `currentModule` while Drop-in is still open, and that Drop-in's result must still reach the app.
 
 Without this rule `hide(true)` would be followed by `onComplete` with `PresentToShopper`, and `hide(false)` by a second `onError`.
 
