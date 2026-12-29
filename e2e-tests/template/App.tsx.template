@@ -9,11 +9,13 @@ import {
   PaymentMethodsResponse,
   useAdyenCheckout,
 } from '@adyen/react-native';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Button,
   ScrollView,
   StatusBar,
+  StyleSheet,
+  Text,
   useColorScheme,
   View,
 } from 'react-native';
@@ -42,6 +44,42 @@ const paymentMethods: PaymentMethodsResponse = {
   ],
 };
 
+const TIMER_TICK_MS = 250;
+
+const styles = StyleSheet.create({
+  // Android draws the app edge to edge, which puts the first button under the
+  // status bar, where it cannot be tapped.
+  root: {
+    paddingTop: StatusBar.currentHeight,
+  },
+});
+
+/**
+ * Reports the longest pause between two ticks of a JS timer since `reset`.
+ * A JS timer queue that stops for a while shows up as one long gap.
+ */
+function useLongestTimerGap() {
+  const [longestGap, setLongestGap] = useState(0);
+  const lastTick = useRef(Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const now = Date.now();
+      const gap = now - lastTick.current;
+      lastTick.current = now;
+      setLongestGap(previous => Math.max(previous, gap));
+    }, TIMER_TICK_MS);
+    return () => clearInterval(interval);
+  }, []);
+
+  const reset = useCallback(() => {
+    lastTick.current = Date.now();
+    setLongestGap(0);
+  }, []);
+
+  return { longestGap, reset };
+}
+
 function App(): React.JSX.Element {
   const isDarkMode = useColorScheme() === 'dark';
 
@@ -68,7 +106,7 @@ function App(): React.JSX.Element {
   );
 
   return (
-    <View>
+    <View style={styles.root}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <ScrollView contentInsetAdjustmentBehavior="automatic">
         <View>
@@ -88,6 +126,7 @@ function App(): React.JSX.Element {
 
 const MyCheckoutView = () => {
   const { start } = useAdyenCheckout();
+  const { longestGap, reset: resetTimerGap } = useLongestTimerGap();
 
   return (
     <View>
@@ -95,9 +134,11 @@ const MyCheckoutView = () => {
         testID="dropin-button"
         title="Open DropIn"
         onPress={async () => {
+          resetTimerGap();
           start('dropin');
         }}
       />
+      <Text testID="timer-gap">{`Longest timer gap: ${longestGap} ms`}</Text>
       <Button
         testID="card-button"
         title="Open cards"

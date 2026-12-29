@@ -50,7 +50,7 @@ let package = Package(
         .library(name: "AdyenReactNative", targets: ["AdyenReactNative", "adyen_react_native"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Adyen/adyen-ios", exact: "5.27.0"),
+        .package(url: "https://github.com/Adyen/adyen-ios", exact: "5.28.0"),
         .package(name: "ReactNative", path: "../../../../xcframeworks"),
         .package(name: "React-GeneratedCode", path: "../../../ios")
     ],

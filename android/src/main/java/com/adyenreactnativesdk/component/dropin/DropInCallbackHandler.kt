@@ -8,12 +8,14 @@ import com.adyenreactnativesdk.component.base.ModuleException
 import com.adyenreactnativesdk.util.messaging.MessageBus
 
 class DropInCallbackHandler(
+  private val onDropInClosed: () -> Unit = {},
   private val messageBusProvider: () -> MessageBus?,
 ) : DropInCallback,
   SessionDropInCallback {
   private fun getMessageBus(): MessageBus? = runCatching { messageBusProvider() }.getOrNull()
 
   override fun onDropInResult(dropInResult: DropInResult?) {
+    onDropInClosed()
     val messageBus = getMessageBus() ?: return
     when (dropInResult) {
       is DropInResult.CancelledByUser -> messageBus.onException(ModuleException.Canceled())
@@ -24,6 +26,7 @@ class DropInCallbackHandler(
   }
 
   override fun onDropInResult(sessionDropInResult: SessionDropInResult?) {
+    onDropInClosed()
     val messageBus = getMessageBus() ?: return
     when (sessionDropInResult) {
       is SessionDropInResult.CancelledByUser -> messageBus.onSessionException(ModuleException.Canceled())

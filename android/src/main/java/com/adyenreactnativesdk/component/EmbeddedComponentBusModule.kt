@@ -24,6 +24,10 @@ class EmbeddedComponentBusModule(
   /** Registry of viewId (reactTag) → ViewState implementing ComponentContract */
   private val consumers: MutableMap<String, ComponentContract> = mutableMapOf()
 
+  // The session belongs to the checkout and outlives the views: a view mounted after the last one
+  // went away must still be created for the same session.
+  override val endsSessionOnCleanup: Boolean = false
+
   override fun getName(): String = COMPONENT_NAME
 
   override fun supportedEvents(): List<String> = super.supportedEvents() + EventName.cardEvents()

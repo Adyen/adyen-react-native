@@ -182,6 +182,32 @@ describe('startEventListeners', () => {
     expect(refs.onError.current).toHaveBeenCalled();
   });
 
+  test('filters out untagged events when a viewId is set', () => {
+    const refs = createRefs();
+    startEventListeners(createComponent([Event.onError]), refs, 'view-1');
+    fire(Event.onError, { message: 'err', errorCode: 'x' });
+    expect(refs.onError.current).not.toHaveBeenCalled();
+  });
+
+  test('filters out tagged events when no viewId is set', () => {
+    const refs = createRefs();
+    startEventListeners(createComponent([Event.onSubmit]), refs);
+    fire(Event.onSubmit, {
+      viewId: 'view-1',
+      paymentData: { paymentMethod: { type: 'scheme' } },
+    });
+    expect(refs.onSubmit.current).not.toHaveBeenCalled();
+  });
+
+  test('passes through untagged non-object payloads when no viewId is set', () => {
+    const refs = createRefs();
+    const onBinValue = jest.fn();
+    refs.config.current.card = { onBinValue };
+    startEventListeners(createComponent([Event.onBinValue]), refs);
+    fire(Event.onBinValue, '411111');
+    expect(onBinValue).toHaveBeenCalledWith('411111');
+  });
+
   // -------------------------------------------------------------------------
   // Apple Pay — onShippingContactChange
   // -------------------------------------------------------------------------

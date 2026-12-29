@@ -6,6 +6,9 @@
 
 package com.adyenreactnativesdk.component
 
+import com.adyen.checkout.core.Environment
+import com.adyen.checkout.sessions.core.CheckoutSession
+import com.adyen.checkout.sessions.core.SessionSetupResponse
 import com.adyenreactnativesdk.component.base.BaseModule
 import com.adyenreactnativesdk.react.ComponentContract
 import com.adyenreactnativesdk.util.messaging.EventName
@@ -122,4 +125,56 @@ class EmbeddedComponentBusModuleTest {
     bus.unsubscribe("card")
     assertNull(BaseModule.currentModule)
   }
+
+  @Test
+  fun lastViewGoingAwayKeepsTheSessionOfTheCheckout() {
+    val session = checkoutSession()
+    BaseModule.session = session
+    BaseModule.currentModule = bus
+    bus.register("card", view)
+    bus.subscribe("card")
+    bus.unsubscribe("card")
+    bus.unregister("card")
+
+    assertNull(BaseModule.currentModule)
+    assertSame(session, BaseModule.session)
+  }
+
+  @Test
+  fun hidingAViewKeepsTheSessionOfTheCheckout() {
+    val session = checkoutSession()
+    BaseModule.session = session
+    bus.register("card", view)
+    bus.hide("card", true, null)
+
+    assertSame(session, BaseModule.session)
+  }
+
+  @Test
+  fun hidingTheCheckoutEndsTheSession() {
+    BaseModule.session = checkoutSession()
+    BaseModule.currentModule = bus
+    bus.register("card", view)
+    SessionHelperModule(null, mock()).hide(true, null)
+
+    assertNull(BaseModule.session)
+    assertNull(BaseModule.currentModule)
+  }
+
+  private fun checkoutSession() =
+    CheckoutSession(
+      SessionSetupResponse(
+        id = "session_id",
+        sessionData = "session_data",
+        amount = null,
+        expiresAt = "2026-01-01T00:00:00Z",
+        paymentMethodsApiResponse = null,
+        returnUrl = null,
+        configuration = null,
+        shopperLocale = null,
+      ),
+      null,
+      Environment.TEST,
+      "test_client_key",
+    )
 }

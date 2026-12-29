@@ -42,11 +42,10 @@ else
     # Adyen Android SDK needs a newer Kotlin than older templates ship with
     node ../e2e-tests/scripts/configure-android-toolchain.js react-native .
 
+    echo "== Register Adyen launcher activity in MainActivity.kt"
+    node ../e2e-tests/scripts/configure-main-activity.js .
+
     # Add React Native-specific files
-    echo "== Add default MainActivity.kt"
-    mkdir -p android/app/src/main/java/com/testproject
-    cp ../e2e-tests/template/MainActivity.kt.template android/app/src/main/java/com/testproject/MainActivity.kt
-    
     echo "== Add default App.tsx"
     cp ../e2e-tests/template/App.tsx.template App.tsx
     cp ../e2e-tests/template/secrets.js.template secrets.js

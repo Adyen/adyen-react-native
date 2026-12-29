@@ -27,7 +27,7 @@ Pod::Spec.new do |s|
   # Pods project. Keep the version in sync with ios/Package.swift.
   spm_dependency(s,
     url: "https://github.com/Adyen/adyen-ios",
-    requirement: { kind: "exactVersion", version: "5.27.0" },
+    requirement: { kind: "exactVersion", version: "5.28.0" },
     products: ["Adyen", "AdyenActions", "AdyenCard", "AdyenComponents", "AdyenDropIn", "AdyenEncryption", "AdyenSession"]
   )
   require_relative "ios/adyen_spm_embed"
