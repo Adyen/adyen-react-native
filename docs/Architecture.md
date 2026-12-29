@@ -623,6 +623,16 @@ Android stops JS timers while the React Native activity is paused, and Drop-in r
 
 Native code ends the task in `hide()` and when the Drop-in result arrives (`DropInCallbackHandler`), which also covers a Drop-in that the shopper cancelled. The running task is tracked in the `DropInModule` companion and not through `currentModule`, because another module's `cleanup()` can clear `currentModule` while Drop-in is still open.
 
+### Drop-in Result After `hide` (Android)
+
+The Android Drop-in reports its result when its activity closes. In the Advanced flow that is after the app called `hide()`, because `hide()` is what closes Drop-in. The app has handled the payment outcome by then, so `DropInCallbackHandler` ignores a result that arrives after `hide()`. It recognises this by a flag in the `DropInModule` companion, which `hide()` sets and the next `open()` clears. Like the keep-alive task, the flag does not rely on `currentModule`: another module's `cleanup()` can clear `currentModule` while Drop-in is still open, and that Drop-in's result must still reach the app.
+
+Without this rule `hide(true)` would be followed by `onComplete` with `PresentToShopper`, and `hide(false)` by a second `onError`.
+
+A voucher is different: Drop-in closes on its own, before the app calls `hide()`, so that result still reaches `onComplete` as `PresentToShopper`.
+
+The rule applies to the Advanced flow only. In the Sessions flow `hide()` does not close Drop-in, so a result that arrives after `hide()` is not caused by it. It can be a payment the shopper completed afterwards, and it always reaches the app.
+
 ### Event Emission Differences
 
 | Aspect            | iOS                             | Android                           |

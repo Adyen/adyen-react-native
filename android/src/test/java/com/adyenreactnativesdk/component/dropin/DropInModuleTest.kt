@@ -13,10 +13,18 @@ import com.adyen.checkout.dropin.DropInResult
 import com.adyen.checkout.dropin.DropInResultContract
 import com.adyen.checkout.dropin.SessionDropInResult
 import com.adyen.checkout.dropin.SessionDropInResultContract
+import com.adyen.checkout.sessions.core.SessionPaymentResult
+import com.adyenreactnativesdk.AdyenPaymentPackage
 import com.adyenreactnativesdk.component.base.BaseModule
+import com.adyenreactnativesdk.component.base.ModuleException
+import com.adyenreactnativesdk.util.messaging.EventName
+import com.adyenreactnativesdk.util.messaging.MessageBus
+import com.adyenreactnativesdk.util.messaging.MockEmitter
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,12 +44,26 @@ class DropInModuleTest {
   private val config = mock<HeadlessJsTaskConfig>()
   private val context = mock<HeadlessJsTaskContext> { on { startTask(any()) } doReturn TASK_ID }
 
+  private val emitter = MockEmitter()
+  private val module = DropInModule(null, MessageBus(emitter))
+
+  private val sessionPaymentResult =
+    SessionPaymentResult(
+      sessionId = "session123",
+      sessionData = "data",
+      sessionResult = "result",
+      resultCode = "Authorised",
+      order = null,
+    )
+
   private lateinit var advancedCallback: ActivityResultCallback<DropInResult?>
   private lateinit var sessionCallback: ActivityResultCallback<SessionDropInResult?>
 
   @Before
   fun setUp() {
     BaseModule.currentModule = null
+    injectMessageBus(MessageBus(emitter))
+    DropInModule.advancedService = mock()
     DropInModule.register(resultCaller())
   }
 
@@ -49,6 +71,11 @@ class DropInModuleTest {
   fun tearDown() {
     DropInModule.finishRunningTask()
     DropInModule.isInitialized = false
+    DropInModule.isHiddenByApp = false
+    DropInModule.advancedService = null
+    BaseModule.currentModule = null
+    BaseModule.session = null
+    injectMessageBus(null)
   }
 
   @Test
@@ -117,6 +144,78 @@ class DropInModuleTest {
 
     // THEN
     verify(context).finishTask(TASK_ID)
+  }
+
+  @Test
+  fun `advanced result reaches the app when no module is active`() {
+    // WHEN
+    advancedCallback.onActivityResult(DropInResult.CancelledByUser())
+
+    // THEN
+    assertEquals(EventName.ERROR, emitter.errors.single().eventName)
+    assertTrue(emitter.errors.single().error is ModuleException.Canceled)
+  }
+
+  @Test
+  fun `session result reaches the app when no module is active`() {
+    // WHEN
+    sessionCallback.onActivityResult(SessionDropInResult.CancelledByUser())
+
+    // THEN
+    assertEquals(EventName.SESSION_ERROR, emitter.errors.single().eventName)
+    assertTrue(emitter.errors.single().error is ModuleException.Canceled)
+  }
+
+  @Test
+  fun `advanced result after hide sends no event`() {
+    // GIVEN
+    module.hide(true, null)
+
+    // WHEN
+    advancedCallback.onActivityResult(DropInResult.Finished("Authorised"))
+
+    // THEN
+    assertTrue(emitter.events.isEmpty())
+    assertTrue(emitter.errors.isEmpty())
+  }
+
+  @Test
+  fun `session result after hide reaches the app`() {
+    // GIVEN
+    BaseModule.session = mock()
+    module.hide(true, null)
+
+    // WHEN
+    sessionCallback.onActivityResult(SessionDropInResult.Finished(sessionPaymentResult))
+
+    // THEN
+    assertEquals(EventName.COMPLETE_SESSION, emitter.events.single().eventName)
+    assertTrue(emitter.errors.isEmpty())
+  }
+
+  @Test
+  fun `advanced result reaches the app when Drop-in was opened again after hide`() {
+    // GIVEN
+    module.hide(true, null)
+    // Invalid input is enough: `open` forgets the earlier `hide` before it reads its arguments.
+    module.open(null, mock())
+    emitter.clear()
+
+    // WHEN
+    advancedCallback.onActivityResult(DropInResult.CancelledByUser())
+
+    // THEN
+    assertTrue(emitter.errors.single().error is ModuleException.Canceled)
+  }
+
+  /**
+   * Injects [bus] into [AdyenPaymentPackage]'s companion-object backing field via reflection.
+   * The `@Volatile private var _messageBus` compiles to a static field on the outer JVM class.
+   */
+  private fun injectMessageBus(bus: MessageBus?) {
+    val field = AdyenPaymentPackage::class.java.getDeclaredField("_messageBus")
+    field.isAccessible = true
+    field.set(null, bus)
   }
 
   private fun resultCaller(): ActivityResultCaller =
