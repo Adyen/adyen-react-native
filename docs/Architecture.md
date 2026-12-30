@@ -593,6 +593,10 @@ opened. In Advanced, modal errors are untagged and embedded errors carry `viewId
 errors go to the session handler without a view tag. On iOS the Sessions value references the
 session helper weakly; if it is gone there is no fallback to the module or view emitter.
 
+On Android the caller reports either a module error or a view error to the selected flow.
+Advanced preserves that distinction; Sessions sends both to the session handler. Neither
+variant reads the global flow again, so cleanup cannot redirect an error already being routed.
+
 ```
                     ┌─────────────────┐
                     │  Error occurs   │

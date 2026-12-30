@@ -78,10 +78,7 @@ class EmbeddedComponentBusModule(
     viewId: String,
     error: Exception,
   ) {
-    checkoutFlow.select(
-      advanced = { messageBus.onViewException(viewId, error) },
-      sessions = { sendError(error) },
-    )
+    checkoutFlow.sendViewError(messageBus, viewId, error)
   }
 
   @ReactMethod

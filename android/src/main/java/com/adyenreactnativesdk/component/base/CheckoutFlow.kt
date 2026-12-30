@@ -12,11 +12,44 @@ import com.adyenreactnativesdk.util.messaging.MessageBus
 internal sealed class CheckoutFlow {
   open val session: CheckoutSession? get() = null
 
-  object Advanced : CheckoutFlow()
+  abstract fun sendModuleError(
+    bus: MessageBus,
+    error: Exception,
+  )
+
+  abstract fun sendViewError(
+    bus: MessageBus,
+    viewId: String,
+    error: Exception,
+  )
+
+  object Advanced : CheckoutFlow() {
+    override fun sendModuleError(
+      bus: MessageBus,
+      error: Exception,
+    ) = bus.onException(error)
+
+    override fun sendViewError(
+      bus: MessageBus,
+      viewId: String,
+      error: Exception,
+    ) = bus.onViewException(viewId, error)
+  }
 
   class Sessions(
     override val session: CheckoutSession,
-  ) : CheckoutFlow()
+  ) : CheckoutFlow() {
+    override fun sendModuleError(
+      bus: MessageBus,
+      error: Exception,
+    ) = bus.onSessionException(error)
+
+    override fun sendViewError(
+      bus: MessageBus,
+      viewId: String,
+      error: Exception,
+    ) = sendModuleError(bus, error)
+  }
 
   inline fun <T> select(
     advanced: () -> T,
@@ -30,9 +63,4 @@ internal sealed class CheckoutFlow {
   companion object {
     fun from(session: CheckoutSession?): CheckoutFlow = session?.let(::Sessions) ?: Advanced
   }
-
-  fun sendError(
-    bus: MessageBus,
-    error: Exception,
-  ) = select(advanced = { bus.onException(error) }, sessions = { bus.onSessionException(error) })
 }

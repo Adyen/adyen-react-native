@@ -75,6 +75,21 @@ class EmbeddedComponentBusModuleTest {
   }
 
   @Test
+  fun viewErrorKeepsItsSelectedSessionFlowIfCheckoutIsCleanedUpBeforeDelivery() {
+    BaseModule.session = checkoutSession()
+    val flowAtError = BaseModule.checkoutFlow
+    val messageBus = MessageBus(emitter)
+    val error = IllegalStateException("view command failed")
+
+    SessionHelperModule(null, messageBus).hide(true, null)
+    flowAtError.sendViewError(messageBus, "card", error)
+
+    assertEquals(EventName.SESSION_ERROR, emitter.errors.single().eventName)
+    assertSame(error, emitter.errors.single().error)
+    assertTrue(emitter.events.isEmpty())
+  }
+
+  @Test
   fun sessionForwardsRedirectToTheRegisteredView() {
     BaseModule.session = checkoutSession()
     bus.register("card", view)

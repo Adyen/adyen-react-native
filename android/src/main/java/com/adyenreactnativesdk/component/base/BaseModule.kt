@@ -56,7 +56,7 @@ abstract class BaseModule(
   }
 
   protected fun sendError(exception: Exception) {
-    checkoutFlow.sendError(messageBus, exception)
+    checkoutFlow.sendModuleError(messageBus, exception)
   }
 
   companion object {
