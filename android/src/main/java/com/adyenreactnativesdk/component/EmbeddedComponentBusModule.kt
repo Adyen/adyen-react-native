@@ -78,8 +78,10 @@ class EmbeddedComponentBusModule(
     viewId: String,
     error: Exception,
   ) {
-    if (session != null) return sendError(error)
-    messageBus.onViewException(viewId, error)
+    checkoutFlow.select(
+      advanced = { messageBus.onViewException(viewId, error) },
+      sessions = { sendError(error) },
+    )
   }
 
   @ReactMethod

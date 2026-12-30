@@ -7,6 +7,7 @@
 package com.adyenreactnativesdk.component.base
 
 import com.adyen.checkout.sessions.core.CheckoutSession
+import com.adyenreactnativesdk.util.messaging.MessageBus
 
 internal sealed class CheckoutFlow {
   open val session: CheckoutSession? get() = null
@@ -29,4 +30,9 @@ internal sealed class CheckoutFlow {
   companion object {
     fun from(session: CheckoutSession?): CheckoutFlow = session?.let(::Sessions) ?: Advanced
   }
+
+  fun sendError(
+    bus: MessageBus,
+    error: Exception,
+  ) = select(advanced = { bus.onException(error) }, sessions = { bus.onSessionException(error) })
 }

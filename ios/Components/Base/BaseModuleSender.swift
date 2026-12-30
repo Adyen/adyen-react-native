@@ -59,11 +59,9 @@ package class BaseModuleSender: BaseModule {
 
     override internal func sendError(error: Error) {
         let errorToSend = checkErrorType(error)
-        if let _ = BaseModule.session {
-            BaseModule.sessionDelegate?.sendError(error: error)
-            return
+        BaseModule.checkoutFlow.sendError(error) {
+            emitter.send(event: EventName.fail, body: errorToSend.jsonObject)
         }
-        emitter.send(event: EventName.fail, body: errorToSend.jsonObject)
     }
 
 }

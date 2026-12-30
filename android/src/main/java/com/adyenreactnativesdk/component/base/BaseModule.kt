@@ -56,11 +56,7 @@ abstract class BaseModule(
   }
 
   protected fun sendError(exception: Exception) {
-    if (session == null) {
-      messageBus.onException(exception)
-    } else {
-      messageBus.onSessionException(exception)
-    }
+    checkoutFlow.sendError(messageBus, exception)
   }
 
   companion object {

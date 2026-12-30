@@ -580,13 +580,18 @@ the fallback); for locale, the session's shopper locale takes precedence over co
 
 Errors are routed differently based on integration type:
 
+Read the current `CheckoutFlow` when the error occurs, not the flow a component used when it
+opened. In Advanced, modal errors are untagged and embedded errors carry `viewId`. Sessions
+errors go to the session handler without a view tag. On iOS the Sessions value references the
+session helper weakly; if it is gone there is no fallback to the module or view emitter.
+
 ```
                     ┌─────────────────┐
                     │  Error occurs   │
                     └────────┬────────┘
                              │
                     ┌────────▼────────┐
-                    │ session != nil? │
+                    │  Sessions flow? │
                     └────────┬────────┘
                              │
               ┌──────────────┴──────────────┐

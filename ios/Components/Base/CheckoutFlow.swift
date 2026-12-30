@@ -8,11 +8,16 @@ import Adyen
 
 internal enum CheckoutFlow {
     case advanced
-    case sessions(AdyenSession)
+    case sessions(SessionState)
+
+    struct SessionState {
+        let session: AdyenSession
+        weak var errorDelegate: SessionErrorDelegate?
+    }
 
     var session: AdyenSession? {
-        guard case let .sessions(session) = self else { return nil }
-        return session
+        guard case let .sessions(state) = self else { return nil }
+        return state.session
     }
 
     func context(for parser: RootConfigurationParser) throws -> AdyenContext {
@@ -31,5 +36,12 @@ internal enum CheckoutFlow {
 
     func dropInDelegate(or advanced: DropInDelegates) -> DropInDelegates {
         session ?? advanced
+    }
+
+    func sendError(_ error: Error, advanced: () -> Void) {
+        switch self {
+        case .advanced: advanced()
+        case let .sessions(state): state.errorDelegate?.sendError(error: error)
+        }
     }
 }

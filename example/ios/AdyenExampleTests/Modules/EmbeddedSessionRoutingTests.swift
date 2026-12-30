@@ -21,11 +21,9 @@ final class EmbeddedSessionRoutingTests: XCTestCase {
         let session = try await makeCheckoutSession(context: context)
 
         let sessionErrors = RecordingSessionDelegate()
-        BaseModule.session = session
-        BaseModule.sessionDelegate = sessionErrors
+        BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: sessionErrors))
         defer {
             BaseModule.session = nil
-            BaseModule.sessionDelegate = nil
             EmbeddedComponentBusModule.shared = nil
         }
         let bus = EmbeddedComponentBusModule()
@@ -81,11 +79,9 @@ final class EmbeddedSessionRoutingTests: XCTestCase {
         defer {
             BaseModule.topPresenterProvider = previousPresenter
             BaseModule.session = nil
-            BaseModule.sessionDelegate = nil
         }
         let session = try await makeCheckoutSession()
-        BaseModule.session = session
-        BaseModule.sessionDelegate = errors
+        BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: errors))
         module.open(methods, configuration: configuration)
         let sessions = try XCTUnwrap(module.currentComponent as? DropInComponent)
         XCTAssertTrue(sessions.delegate === session)

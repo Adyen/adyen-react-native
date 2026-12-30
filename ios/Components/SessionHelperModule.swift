@@ -59,8 +59,7 @@ package final class SessionHelperModule: BaseModule, SessionErrorDelegate {
                 case let .success(session):
                     let dto = SessionDTO(session: session)
                     resolver(dto.jsonObject)
-                    BaseModule.checkoutFlow = .sessions(session)
-                    BaseModule.sessionDelegate = self
+                    BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: self))
                 case let .failure(error):
                     rejecter("session", nil, error)
                 }
