@@ -27,7 +27,7 @@ const PaymentMethodListItem = (props: PaymentMethodListItemProps) => {
         <Image source={{ uri: iconURI }} style={Styles.btnIcon} />
         <View style={Styles.btnLabelContainer}>
           <AdaptiveText style={Styles.btnText}>{props.title}</AdaptiveText>
-          {props.subtitle && (
+          {!!props.subtitle && (
             <AdaptiveText style={Styles.btnSubText}>
               {props.subtitle}
             </AdaptiveText>

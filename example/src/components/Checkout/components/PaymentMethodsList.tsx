@@ -43,23 +43,21 @@ function icon(paymentMethod: PaymentMethod) {
 }
 
 function getDisclaimer(configuration?: object): string | undefined {
-  if (
-    !configuration ||
-    !('disclaimerMessage' in configuration) ||
-    typeof configuration.disclaimerMessage !== 'string'
-  ) {
+  if (!configuration) {
+    return undefined;
+  }
+
+  const { disclaimerMessage, disclaimerLinkText } = configuration as Record<
+    string,
+    unknown
+  >;
+  if (typeof disclaimerMessage !== 'string') {
     return undefined;
   }
 
   const linkText =
-    'disclaimerLinkText' in configuration &&
-    typeof configuration.disclaimerLinkText === 'string'
-      ? configuration.disclaimerLinkText
-      : '';
-  return configuration.disclaimerMessage.replace(
-    /%\{linkText\}/g,
-    () => linkText
-  );
+    typeof disclaimerLinkText === 'string' ? disclaimerLinkText : '';
+  return disclaimerMessage.replace(/%\{linkText\}/g, () => linkText);
 }
 
 export default PaymentMethodsList;
