@@ -3,12 +3,13 @@ import { describe, expect, test, jest, beforeEach } from '@jest/globals';
 import { render, waitFor, fireEvent } from '@testing-library/react-native';
 import { AdyenCheckout } from '../AdyenCheckout';
 import { useAdyenCheckout } from '../../hooks/useAdyenCheckout';
+import type { SessionHelperModule } from '../../modules/session/SessionHelperModule';
 
 // Mock functions must be defined before jest.mock calls due to hoisting
 const mockOpen = jest.fn();
 const mockHide = jest.fn();
 const mockIsSupported = jest.fn().mockReturnValue(true);
-const mockCreateSession = jest.fn();
+const mockCreateSession = jest.fn<SessionHelperModule['createSession']>();
 
 const mockNativeModule = {
   addListener: jest.fn(),
