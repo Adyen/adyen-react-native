@@ -27,6 +27,7 @@ const PaymentMethodsList = ({
           <PaymentMethodListItem
             key={paymentMethod.type + paymentMethod.name}
             title={paymentMethod.name}
+            subtitle={getDisclaimer(paymentMethod.configuration)}
             icon={icon(paymentMethod)}
             testID={`payment-method-${paymentMethod.type}`}
             onPress={() => start(paymentMethod.type)}
@@ -39,6 +40,26 @@ const PaymentMethodsList = ({
 
 function icon(paymentMethod: PaymentMethod) {
   return paymentMethod.type === 'scheme' ? 'card' : paymentMethod.type;
+}
+
+function getDisclaimer(configuration?: object): string | undefined {
+  if (
+    !configuration ||
+    !('disclaimerMessage' in configuration) ||
+    typeof configuration.disclaimerMessage !== 'string'
+  ) {
+    return undefined;
+  }
+
+  const linkText =
+    'disclaimerLinkText' in configuration &&
+    typeof configuration.disclaimerLinkText === 'string'
+      ? configuration.disclaimerLinkText
+      : '';
+  return configuration.disclaimerMessage.replace(
+    /%\{linkText\}/g,
+    () => linkText
+  );
 }
 
 export default PaymentMethodsList;
