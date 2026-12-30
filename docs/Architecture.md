@@ -401,6 +401,13 @@ That cleanup releases only what belongs to the views: the active module and comp
 
 Commands and asynchronous replies have different routing rules. A `handle` command without a registered view reports `noConsumer` on Android or `componentNotRegistered` on iOS. Advanced flow errors include the originating `viewId`; Sessions errors use the session handler. Late `update` and `confirm` replies for a disposed view are ignored in both flows.
 
+On iOS only Advanced creates a bridge action handler for Instant or the embedded bus. The bus
+shares one handler and sets its delegate to the target view for each action. With a registered
+Sessions view but no handler, `handle` still reports `componentNotRegistered` to the session
+handler. On Android a valid action goes to the registered view in either flow; modal actions use
+the service or view model selected for that flow. Neither platform applies the embedded rule to
+its standalone action module.
+
 #### Android Embedded View Classes
 
 ```

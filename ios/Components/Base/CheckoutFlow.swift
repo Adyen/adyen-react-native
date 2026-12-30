@@ -44,4 +44,15 @@ internal enum CheckoutFlow {
         case let .sessions(state): state.errorDelegate?.sendError(error: error)
         }
     }
+
+    func makeActionHandler(context: AdyenContext, locale: String?) -> AdyenActionComponent? {
+        guard case .advanced = self else { return nil }
+
+        let style = AdyenAppearanceLoader.findStyle()?.actionComponent ?? .init()
+        var config = AdyenActionComponent.Configuration(style: style)
+        if let locale {
+            config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
+        }
+        return AdyenActionComponent(context: context, configuration: config)
+    }
 }

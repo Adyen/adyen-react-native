@@ -85,14 +85,8 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
     // MARK: - Shared action handler
 
     override func createActionHandlerIfNeeded(context: AdyenContext, locale: String?) {
-        guard BaseModule.session == nil, actionHandler == nil else { return }
-
-        let style = AdyenAppearanceLoader.findStyle()?.actionComponent ?? .init()
-        var config = AdyenActionComponent.Configuration(style: style)
-        if let locale {
-            config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
-        }
-        let handler = AdyenActionComponent(context: context, configuration: config)
+        guard actionHandler == nil,
+              let handler = BaseModule.checkoutFlow.makeActionHandler(context: context, locale: locale) else { return }
         handler.presentationDelegate = self
         actionHandler = handler
     }
