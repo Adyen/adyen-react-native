@@ -15,7 +15,7 @@ internal enum CheckoutFlow {
         weak var errorDelegate: SessionErrorDelegate?
     }
 
-    var session: AdyenSession? {
+    private var session: AdyenSession? {
         guard case let .sessions(state) = self else { return nil }
         return state.session
     }

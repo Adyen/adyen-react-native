@@ -29,6 +29,7 @@ import com.adyen.checkout.dropin.internal.ui.model.SessionDropInResultContractPa
 import com.adyen.checkout.redirect.RedirectComponent
 import com.adyenreactnativesdk.AdyenPaymentPackage
 import com.adyenreactnativesdk.component.base.BaseAddressModule
+import com.adyenreactnativesdk.component.base.CheckoutFlow
 import com.adyenreactnativesdk.component.base.ModuleException
 import com.adyenreactnativesdk.configuration.CheckoutConfigurationFactory
 import com.adyenreactnativesdk.util.AdyenConstants
@@ -132,7 +133,7 @@ class DropInModule(
     message: ReadableMap?,
   ) {
     isHiddenByApp = true
-    if (session == null) {
+    if (checkoutFlow === CheckoutFlow.Advanced) {
       proxyHideDropInCommand(success, message)
     }
 

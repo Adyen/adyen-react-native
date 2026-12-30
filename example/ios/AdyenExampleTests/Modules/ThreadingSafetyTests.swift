@@ -14,7 +14,7 @@ final class ThreadingSafetyTests: XCTestCase {
     override func tearDown() {
         BaseModule.presenterStack.removeAll()
         BaseModule.currentModule = nil
-        BaseModule.session = nil
+        BaseModule.checkoutFlow = .advanced
         EmbeddedComponentBusModule.shared = nil
         super.tearDown()
     }

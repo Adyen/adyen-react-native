@@ -224,7 +224,7 @@ RCTEventEmitter (React Native)
     │
     ▼
 BaseModule                                           # Base class for all iOS modules
-    │   - session: AdyenSession? (static)
+    │   - checkoutFlow: CheckoutFlow (static)
     │   - currentModule: BaseModule? (static)
     │   - currentPresenter: UIViewController? (static)
     │   - currentComponent: Component?
@@ -303,7 +303,7 @@ AppCompatModule                                      # Provides AppCompatActivit
     │
     ▼
 BaseModule                                           # Base class for payment modules
-    │   - session: CheckoutSession? (companion)
+    │   - checkoutFlow: CheckoutFlow (companion)
     │   - currentModule: BaseModule? (companion)
     │   - messageBus: MessageBus
     │   - supportedEvents(): List<String> (abstract)
@@ -548,7 +548,7 @@ Both platforms use a centralized event emission layer that translates native SDK
 
 Both platforms follow a consistent lifecycle for payment components:
 
-1. **Session Setup** (optional) - `SessionHelperModule.createSession()` stores session in static/companion property
+1. **Session Setup** (optional) - `SessionHelperModule.createSession()` installs the Sessions checkout flow
 2. **Open** - Module sets `currentModule = self/this`, initializes component, presents UI
 3. **Events** - Native SDK callbacks are translated to JS events via emitter
 4. **Hide** - Cleanup resources, dismiss UI, clear static references
@@ -568,18 +568,19 @@ The session ends when `SessionHelperModule.hide()` runs (called by the app or wh
 
 ### Static State Management
 
-Both platforms use static/companion properties for cross-module coordination:
+Both platforms start in Advanced. Successful setup installs Sessions after resolving the promise
+on iOS and before resolving it on Android. A module that owns cleanup restores Advanced;
+removing an embedded view does not. Android's public `BaseModule.session` getter reads the
+session from the current flow and has no storage of its own.
 
-On iOS the checkout flow starts as Advanced. Successful session setup installs Sessions after
-resolving the promise. A module that owns cleanup resets the flow; removing an embedded view
-does not. Context and locale are resolved against the active flow when needed, including when
+On iOS, context and locale are resolved against the active flow when needed, including when
 creating a replacement session. The API environment, client key and analytics still come from
 configuration. For payment, session amount and country take precedence (configured country is
 the fallback); for locale, the session's shopper locale takes precedence over configuration.
 
 | Property           | iOS               | Android            | Purpose                       |
 | ------------------ | ----------------- | ------------------ | ----------------------------- |
-| `session`          | computed from `checkoutFlow` | `companion object` | Shared checkout session |
+| `checkoutFlow`     | `static var`      | `companion object` | Active checkout integration   |
 | `currentModule`    | `static weak var` | `companion object` | Active module for delegation  |
 | `currentPresenter` | `static var`      | N/A                | iOS presenter view controller |
 

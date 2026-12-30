@@ -16,10 +16,6 @@ import UIKit
 package class BaseModule: RCTEventEmitter {
 
     internal static var checkoutFlow: CheckoutFlow = .advanced
-    internal static var session: AdyenSession? {
-        get { checkoutFlow.session }
-        set { checkoutFlow = newValue.map { .sessions(.init(session: $0, errorDelegate: nil)) } ?? .advanced }
-    }
 
     internal weak static var currentModule: BaseModule?
     private static let sdkVersionLock = NSLock()

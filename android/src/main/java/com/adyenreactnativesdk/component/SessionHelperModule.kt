@@ -2,7 +2,6 @@ package com.adyenreactnativesdk.component
 
 import androidx.lifecycle.lifecycleScope
 import com.adyen.checkout.components.core.CheckoutConfiguration
-import com.adyen.checkout.sessions.core.CheckoutSession
 import com.adyen.checkout.sessions.core.CheckoutSessionProvider
 import com.adyen.checkout.sessions.core.CheckoutSessionResult
 import com.adyen.checkout.sessions.core.SessionModel
@@ -59,10 +58,6 @@ class SessionHelperModule(
 
   override fun getName(): String = COMPONENT_NAME
 
-  private fun setSession(session: CheckoutSession) {
-    checkoutFlow = CheckoutFlow.Sessions(session)
-  }
-
   @ReactMethod
   fun createSession(
     sessionModelJSON: ReadableMap,
@@ -103,7 +98,7 @@ class SessionHelperModule(
 
     val jsonObject = SessionSetupResponse.SERIALIZER.serialize(session.sessionSetupResponse)
     val sessionSetupResponseMap = ReactNativeJson.convertJsonToMap(jsonObject)
-    setSession(session)
+    checkoutFlow = CheckoutFlow.Sessions(session)
     promise.resolve(sessionSetupResponseMap)
   }
 

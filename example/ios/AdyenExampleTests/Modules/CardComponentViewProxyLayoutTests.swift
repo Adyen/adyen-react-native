@@ -18,7 +18,7 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         CardComponentViewProxy.appearanceProvider = AdyenAppearanceLoader.findStyle
         window?.isHidden = true
         window = nil
-        BaseModule.session = nil
+        BaseModule.checkoutFlow = .advanced
         EmbeddedComponentBusModule.shared = nil
         super.tearDown()
     }
@@ -122,7 +122,7 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
     @MainActor
     func test_sessionCardUsesSessionPaymentLocaleAndDelegate() async throws {
         let session = try await makeCheckoutSession()
-        BaseModule.session = session
+        BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: nil))
         let view = mountCardView(
             in: makePage(), atY: 100,
             configuration: #"{"clientKey":"test_clientkey","locale":"fr-FR","countryCode":"FR"}"#

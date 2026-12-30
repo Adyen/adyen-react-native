@@ -62,6 +62,7 @@ abstract class BaseModule(
   companion object {
     internal var checkoutFlow: CheckoutFlow = CheckoutFlow.Advanced
 
+    /** Compatibility accessor; the active flow owns the session. */
     var session: CheckoutSession?
       get() = checkoutFlow.session
       internal set(value) {

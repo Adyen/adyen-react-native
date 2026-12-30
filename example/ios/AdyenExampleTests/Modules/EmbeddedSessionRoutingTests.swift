@@ -23,7 +23,7 @@ final class EmbeddedSessionRoutingTests: XCTestCase {
         let sessionErrors = RecordingSessionDelegate()
         BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: sessionErrors))
         defer {
-            BaseModule.session = nil
+            BaseModule.checkoutFlow = .advanced
             EmbeddedComponentBusModule.shared = nil
         }
         let bus = EmbeddedComponentBusModule()
@@ -48,14 +48,14 @@ final class EmbeddedSessionRoutingTests: XCTestCase {
         BaseModule.topPresenterProvider = { nil }
         defer {
             BaseModule.topPresenterProvider = previousPresenter
-            BaseModule.session = nil
+            BaseModule.checkoutFlow = .advanced
         }
         let module = InstantModule()
         module.emitterOverride = MockEmitter()
         let methods: NSDictionary = ["paymentMethods": [["type": "paybybank_AIS_DD", "name": "Pay by Bank"]]]
         let session = try await makeCheckoutSession()
         for activeSession in [nil, session] {
-            BaseModule.session = activeSession
+            BaseModule.checkoutFlow = activeSession.map { .sessions(.init(session: $0, errorDelegate: nil)) } ?? .advanced
             module.open(methods, configuration: configuration)
             let component = try XCTUnwrap(module.currentComponent as? PayByBankUSComponent)
             let expectedDelegate: PaymentComponentDelegate = activeSession ?? module
@@ -78,7 +78,7 @@ final class EmbeddedSessionRoutingTests: XCTestCase {
         BaseModule.topPresenterProvider = { nil }
         defer {
             BaseModule.topPresenterProvider = previousPresenter
-            BaseModule.session = nil
+            BaseModule.checkoutFlow = .advanced
         }
         let session = try await makeCheckoutSession()
         BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: errors))
