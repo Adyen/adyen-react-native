@@ -58,6 +58,9 @@ const Styles = StyleSheet.create({
     borderWidth: 0.5,
     borderColor: Colors.textBackgroundDark,
   },
+  btnLabelContainer: {
+    flex: 1,
+  },
   btnText: {
     fontSize: 18,
     marginLeft: 10,
