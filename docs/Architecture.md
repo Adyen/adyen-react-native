@@ -568,8 +568,8 @@ The session ends when `SessionHelperModule.hide()` runs (called by the app or wh
 
 ### Static State Management
 
-Both platforms start in Advanced. Successful setup installs Sessions after resolving the promise
-on iOS and before resolving it on Android. A module that owns cleanup restores Advanced;
+Both platforms start in Advanced. Successful setup installs Sessions before resolving the
+`createSession` promise, so the new session is already active when the resolver runs. A module that owns cleanup restores Advanced;
 removing an embedded view does not. Android's public `BaseModule.session` getter reads the
 session from the current flow and has no storage of its own.
 

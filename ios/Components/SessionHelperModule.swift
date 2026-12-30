@@ -57,14 +57,18 @@ package final class SessionHelperModule: BaseModule, SessionErrorDelegate {
             AdyenSession.initialize(with: config, delegate: self, presentationDelegate: self) { result in
                 switch result {
                 case let .success(session):
-                    let dto = SessionDTO(session: session)
-                    resolver(dto.jsonObject)
-                    BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: self))
+                    self.install(session, resolver: resolver)
                 case let .failure(error):
                     rejecter("session", nil, error)
                 }
             }
         }
+    }
+
+    func install(_ session: AdyenSession, resolver: RCTPromiseResolveBlock) {
+        let dto = SessionDTO(session: session)
+        BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: self))
+        resolver(dto.jsonObject)
     }
 
     private enum Key {
