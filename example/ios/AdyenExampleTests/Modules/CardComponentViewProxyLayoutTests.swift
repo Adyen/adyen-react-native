@@ -119,6 +119,21 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         XCTAssertNil(cardComponent.configuration.localizationParameters)
     }
 
+    @MainActor
+    func test_sessionCardUsesSessionPaymentLocaleAndDelegate() async throws {
+        let session = try await makeCheckoutSession()
+        BaseModule.session = session
+        let view = mountCardView(
+            in: makePage(), atY: 100,
+            configuration: #"{"clientKey":"test_clientkey","locale":"fr-FR","countryCode":"FR"}"#
+        )
+        let card = try XCTUnwrap(view.proxy.cardComponent)
+        XCTAssertTrue(card.delegate === session)
+        XCTAssertEqual(card.configuration.localizationParameters, LocalizationParameters(enforcedLocale: "nl-NL"))
+        XCTAssertEqual(card.context.payment?.countryCode, "NL")
+        XCTAssertEqual(card.context.payment?.amount.value, 100)
+    }
+
     // MARK: - Helpers
 
     private func makePage() -> UIViewController {

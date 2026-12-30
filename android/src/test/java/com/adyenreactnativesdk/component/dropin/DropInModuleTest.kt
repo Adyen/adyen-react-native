@@ -9,8 +9,10 @@ package com.adyenreactnativesdk.component.dropin
 import android.os.Looper
 import androidx.activity.result.ActivityResultCallback
 import androidx.activity.result.ActivityResultCaller
+import com.adyen.checkout.dropin.BaseDropInServiceContract
 import com.adyen.checkout.dropin.DropInResult
 import com.adyen.checkout.dropin.DropInResultContract
+import com.adyen.checkout.dropin.DropInServiceResult
 import com.adyen.checkout.dropin.SessionDropInResult
 import com.adyen.checkout.dropin.SessionDropInResultContract
 import com.adyen.checkout.sessions.core.SessionPaymentResult
@@ -20,6 +22,7 @@ import com.adyenreactnativesdk.component.base.ModuleException
 import com.adyenreactnativesdk.util.messaging.EventName
 import com.adyenreactnativesdk.util.messaging.MessageBus
 import com.adyenreactnativesdk.util.messaging.MockEmitter
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
 import org.junit.After
@@ -73,9 +76,45 @@ class DropInModuleTest {
     DropInModule.isInitialized = false
     DropInModule.isHiddenByApp = false
     DropInModule.advancedService = null
+    DropInModule.sessionService = null
     BaseModule.currentModule = null
     BaseModule.session = null
     injectMessageBus(null)
+  }
+
+  @Test
+  fun `commands follow the current flow and only advanced hide closes the service`() {
+    val advanced = mock<BaseDropInServiceContract>()
+    val sessions = mock<BaseDropInServiceContract>()
+    DropInModule.advancedService = advanced
+    DropInModule.sessionService = sessions
+    val action = JavaOnlyMap.of("type", "redirect", "method", "GET", "url", "https://example.invalid")
+
+    BaseModule.session = mock()
+    module.handle(action)
+    module.hide(true, null)
+    verify(sessions).sendResult(any<DropInServiceResult.Action>())
+    verify(sessions, never()).sendResult(any<DropInServiceResult.Error>())
+
+    module.handle(action)
+    module.hide(true, null)
+    verify(advanced).sendResult(any<DropInServiceResult.Action>())
+    verify(advanced).sendResult(any<DropInServiceResult.Error>())
+    assertTrue(emitter.errors.isEmpty())
+  }
+
+  @Test
+  fun `missing listener error identifies the current flow`() {
+    val action = JavaOnlyMap.of("type", "redirect", "method", "GET", "url", "https://example.invalid")
+    DropInModule.advancedService = null
+    module.handle(action)
+    BaseModule.session = mock()
+    module.handle(action)
+    assertEquals(listOf(EventName.ERROR, EventName.SESSION_ERROR), emitter.errors.map { it.eventName })
+    assertEquals(
+      listOf("No DropInService registered for: advanced", "No DropInService registered for: session"),
+      emitter.errors.map { it.error.message },
+    )
   }
 
   @Test

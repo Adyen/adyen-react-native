@@ -7,6 +7,7 @@
 package com.adyenreactnativesdk.component.base.instant
 
 import android.os.Bundle
+import androidx.fragment.app.FragmentActivity
 import com.adyen.checkout.action.core.internal.ActionHandlingComponent
 import com.adyen.checkout.components.core.CheckoutConfiguration
 import com.adyen.checkout.components.core.Order
@@ -18,11 +19,15 @@ import com.adyen.checkout.core.Environment
 import com.adyen.checkout.sessions.core.CheckoutSession
 import com.adyen.checkout.sessions.core.SessionSetupResponse
 import com.adyenreactnativesdk.component.base.ComponentData
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 
 private interface FakeComponent :
@@ -84,6 +89,29 @@ class BaseComponentFragmentTest {
     fragment.arguments = BaseComponentFragment.buildArguments(configuration, paymentMethod, null)
 
     assertNull(fragment.exposedSession)
+  }
+
+  @Test
+  fun `fragment arguments choose the SDK callback even without an active module`() {
+    val activity = Robolectric.buildActivity(FragmentActivity::class.java).create().get()
+    for (savedSession in listOf(null, session)) {
+      val tag = if (savedSession == null) "advanced" else "sessions"
+      val fragment = DelegateTestFragment()
+      fragment.arguments = BaseComponentFragment.buildArguments(configuration, paymentMethod, savedSession)
+      activity.supportFragmentManager
+        .beginTransaction()
+        .add(fragment, tag)
+        .commitNow()
+      fragment.viewModel.startPayment(paymentMethod, savedSession)
+      val data = runBlocking { withTimeout(5000) { fragment.viewModel.componentDataFlow.first() } }
+      if (savedSession == null) {
+        assertSame(fragment.viewModel, data.callback)
+        assertNull(data.sessionCallback)
+      } else {
+        assertSame(fragment.viewModel, data.sessionCallback)
+        assertNull(data.callback)
+      }
+    }
   }
 
   @Test
