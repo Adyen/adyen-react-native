@@ -15,7 +15,12 @@ import UIKit
 ///   while another is in progress will replace the current session and presenter.
 package class BaseModule: RCTEventEmitter {
 
-    internal static var session: AdyenSession?
+    internal static var checkoutFlow: CheckoutFlow = .advanced
+    internal static var session: AdyenSession? {
+        get { checkoutFlow.session }
+        set { checkoutFlow = newValue.map(CheckoutFlow.sessions) ?? .advanced }
+    }
+
     internal weak static var sessionDelegate: SessionErrorDelegate?
     internal weak static var currentModule: BaseModule?
     private static let sdkVersionLock = NSLock()
@@ -161,7 +166,7 @@ package class BaseModule: RCTEventEmitter {
 
     private func performCleanUp() {
         if endsSessionOnCleanUp {
-            BaseModule.session = nil
+            BaseModule.checkoutFlow = .advanced
         }
         BaseModule.currentModule = nil
         currentComponent = nil

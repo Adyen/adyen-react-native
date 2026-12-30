@@ -138,7 +138,7 @@ public final class CardComponentViewProxy: UIStackView {
         proxy: EmbeddedComponentDelegateProxy
     ) throws -> CardComponent {
         let parser = RootConfigurationParser(configuration: configurationJSON)
-        let context = try parser.fetchContext(session: BaseModule.session)
+        let context = try BaseModule.checkoutFlow.context(for: parser)
         let paymentMethod = try parseCardPaymentMethod(from: paymentMethodJSON)
 
         var cardConfig = CardConfigurationParser(
@@ -146,7 +146,7 @@ public final class CardComponentViewProxy: UIStackView {
             delegate: proxy
         ).configuration
         cardConfig.style = Self.appearanceProvider()?.formComponent ?? FormComponentStyle()
-        let locale = BaseModule.session?.sessionContext.shopperLocale ?? parser.shopperLocale
+        let locale = BaseModule.checkoutFlow.shopperLocale(for: parser)
         if let locale {
             cardConfig.localizationParameters = LocalizationParameters(enforcedLocale: locale)
         }

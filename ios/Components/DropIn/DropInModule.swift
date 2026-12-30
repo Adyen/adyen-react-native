@@ -38,7 +38,7 @@ package final class DropInModule: BaseAddressModule {
         let context: AdyenContext
         do {
             paymentMethods = try parsePaymentMethods(from: paymentMethodsDict)
-            context = try parser.fetchContext(session: BaseModule.session)
+            context = try BaseModule.checkoutFlow.context(for: parser)
         } catch {
             return sendError(error: error)
         }
@@ -47,7 +47,7 @@ package final class DropInModule: BaseAddressModule {
         let config = dropInConfigParser.configuration
         config.card = CardConfigurationParser(configuration: configuration, delegate: self).dropinConfiguration
         config.style = AdyenAppearanceLoader.findStyle() ?? DropInComponent.Style()
-        if let locale = BaseModule.session?.sessionContext.shopperLocale ?? parser.shopperLocale {
+        if let locale = BaseModule.checkoutFlow.shopperLocale(for: parser) {
             config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
         }
         if let requestorAppUrl = ThreeDS2ConfigurationParser(configuration: configuration).requestorAppUrl,

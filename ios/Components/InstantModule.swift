@@ -62,12 +62,12 @@ package final class InstantModule: BaseActionModule {
         let context: AdyenContext
         do {
             paymentMethod = try parseAnyPaymentMethod(from: paymentMethodsDict)
-            context = try parser.fetchContext(session: BaseModule.session)
+            context = try BaseModule.checkoutFlow.context(for: parser)
         } catch {
             return sendError(error: error)
         }
 
-        let locale = BaseModule.session?.sessionContext.shopperLocale ?? parser.shopperLocale
+        let locale = BaseModule.checkoutFlow.shopperLocale(for: parser)
         createActionHandlerIfNeeded(context: context, locale: locale)
 
         let flow = PaymentFlowType(paymentMethod).buildFlow(with: context)

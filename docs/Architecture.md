@@ -563,9 +563,16 @@ The session ends when `SessionHelperModule.hide()` runs (called by the app or wh
 
 Both platforms use static/companion properties for cross-module coordination:
 
+On iOS the checkout flow starts as Advanced. Successful session setup installs Sessions after
+resolving the promise. A module that owns cleanup resets the flow; removing an embedded view
+does not. Context and locale are resolved against the active flow when needed, including when
+creating a replacement session. The API environment, client key and analytics still come from
+configuration. For payment, session amount and country take precedence (configured country is
+the fallback); for locale, the session's shopper locale takes precedence over configuration.
+
 | Property           | iOS               | Android            | Purpose                       |
 | ------------------ | ----------------- | ------------------ | ----------------------------- |
-| `session`          | `static var`      | `companion object` | Shared checkout session       |
+| `session`          | computed from `checkoutFlow` | `companion object` | Shared checkout session |
 | `currentModule`    | `static weak var` | `companion object` | Active module for delegation  |
 | `currentPresenter` | `static var`      | N/A                | iOS presenter view controller |
 

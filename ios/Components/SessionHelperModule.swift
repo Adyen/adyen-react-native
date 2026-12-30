@@ -42,7 +42,7 @@ package final class SessionHelperModule: BaseModule, SessionErrorDelegate {
         let parser = RootConfigurationParser(configuration: configuration)
         let context: AdyenContext
         do {
-            context = try parser.fetchContext(session: BaseModule.session)
+            context = try BaseModule.checkoutFlow.context(for: parser)
         } catch {
             return rejecter("session", nil, error)
         }
@@ -59,7 +59,7 @@ package final class SessionHelperModule: BaseModule, SessionErrorDelegate {
                 case let .success(session):
                     let dto = SessionDTO(session: session)
                     resolver(dto.jsonObject)
-                    BaseModule.session = session
+                    BaseModule.checkoutFlow = .sessions(session)
                     BaseModule.sessionDelegate = self
                 case let .failure(error):
                     rejecter("session", nil, error)

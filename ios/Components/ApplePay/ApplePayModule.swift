@@ -48,7 +48,7 @@ package class ApplePayModule: BaseModuleSender {
         let applePayComponent: ApplePayComponent
         do {
             let paymentMethod = try parsePaymentMethod(from: paymentMethodsDict, for: ApplePayPaymentMethod.self)
-            let context = try parser.fetchContext(session: BaseModule.session)
+            let context = try BaseModule.checkoutFlow.context(for: parser)
             guard let payment = context.payment else { throw ModuleException.noPayment }
             let applepayConfig = try applePayParser.buildConfiguration(payment: payment)
             applePayComponent = try ApplePayComponent(paymentMethod: paymentMethod,
@@ -88,7 +88,7 @@ package class ApplePayModule: BaseModuleSender {
 
         let paymentRequest: PKPaymentRequest
         guard
-            let context = try? parser.fetchContext(session: BaseModule.session),
+            let context = try? BaseModule.checkoutFlow.context(for: parser),
             let payment = context.payment else {
             return resolver(false)
         }
