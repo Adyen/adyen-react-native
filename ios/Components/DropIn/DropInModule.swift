@@ -67,9 +67,9 @@ package final class DropInModule: BaseAddressModule {
                                         configuration: config,
                                         title: dropInConfigParser.title)
         currentComponent = component
-        component.delegate = BaseModule.session ?? self
-        component.partialPaymentDelegate = BaseModule.session ?? self
-        component.storedPaymentMethodsDelegate = BaseModule.session ?? self
+        component.delegate = BaseModule.checkoutFlow.dropInDelegate(or: self)
+        component.partialPaymentDelegate = BaseModule.checkoutFlow.dropInDelegate(or: self)
+        component.storedPaymentMethodsDelegate = BaseModule.checkoutFlow.dropInDelegate(or: self)
         component.cardComponentDelegate = self
         present(component: component)
     }

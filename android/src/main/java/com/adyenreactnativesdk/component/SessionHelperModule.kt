@@ -8,6 +8,7 @@ import com.adyen.checkout.sessions.core.CheckoutSessionResult
 import com.adyen.checkout.sessions.core.SessionModel
 import com.adyen.checkout.sessions.core.SessionSetupResponse
 import com.adyenreactnativesdk.component.base.BaseModule
+import com.adyenreactnativesdk.component.base.CheckoutFlow
 import com.adyenreactnativesdk.component.base.ModuleException
 import com.adyenreactnativesdk.configuration.CheckoutConfigurationFactory
 import com.adyenreactnativesdk.util.ReactNativeJson
@@ -59,7 +60,7 @@ class SessionHelperModule(
   override fun getName(): String = COMPONENT_NAME
 
   private fun setSession(session: CheckoutSession) {
-    BaseModule.session = session
+    checkoutFlow = CheckoutFlow.Sessions(session)
   }
 
   @ReactMethod

@@ -50,7 +50,7 @@ abstract class BaseModule(
   protected open val endsSessionOnCleanup: Boolean = true
 
   protected fun cleanup() {
-    if (endsSessionOnCleanup) session = null
+    if (endsSessionOnCleanup) checkoutFlow = CheckoutFlow.Advanced
     currentModule = null
     AdyenCheckout.removeComponent()
   }
@@ -64,8 +64,13 @@ abstract class BaseModule(
   }
 
   companion object {
-    var session: CheckoutSession? = null
-      internal set
+    internal var checkoutFlow: CheckoutFlow = CheckoutFlow.Advanced
+
+    var session: CheckoutSession?
+      get() = checkoutFlow.session
+      internal set(value) {
+        checkoutFlow = CheckoutFlow.from(value)
+      }
 
     var currentModule: BaseModule? = null
       internal set

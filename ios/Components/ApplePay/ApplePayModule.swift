@@ -60,7 +60,7 @@ package class ApplePayModule: BaseModuleSender {
 
         currentShippingMethods = applePayParser.shippingMethods ?? []
         currentComponent = applePayComponent
-        applePayComponent.delegate = BaseModule.session ?? self
+        applePayComponent.delegate = BaseModule.checkoutFlow.paymentDelegate(or: self)
         applePayComponent.applePayDelegate = self
         applePayComponent.authorizationDelegate = self
         present(component: applePayComponent)

@@ -157,7 +157,7 @@ public final class CardComponentViewProxy: UIStackView {
             configuration: cardConfig
         )
         component.cardComponentDelegate = proxy
-        component.delegate = BaseModule.session ?? proxy
+        component.delegate = BaseModule.checkoutFlow.paymentDelegate(or: proxy)
         EmbeddedComponentBusModule.shared?.createActionHandlerIfNeeded(context: context, locale: locale)
         return component
     }

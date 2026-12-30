@@ -28,14 +28,13 @@ class CardComponentManager(
     configuration: CheckoutConfiguration,
     paymentMethodJson: JSONObject,
   ): CardComponent {
-    val session = BaseModule.session
+    val flow = BaseModule.checkoutFlow
     val paymentMethod = PaymentMethod.SERIALIZER.deserialize(paymentMethodJson)
     val component =
-      if (session != null) {
-        createSessionCardComponent(session, configuration, paymentMethod)
-      } else {
-        createAdvancedCardComponent(configuration, paymentMethod)
-      }
+      flow.select(
+        advanced = { createAdvancedCardComponent(configuration, paymentMethod) },
+        sessions = { createSessionCardComponent(it, configuration, paymentMethod) },
+      )
 
     component.setAddressLookupCallback(
       object : AddressLookupCallback {

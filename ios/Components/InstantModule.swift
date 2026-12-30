@@ -72,7 +72,7 @@ package final class InstantModule: BaseActionModule {
 
         let flow = PaymentFlowType(paymentMethod).buildFlow(with: context)
 
-        flow.paymentComponent.delegate = BaseModule.session ?? self
+        flow.paymentComponent.delegate = BaseModule.checkoutFlow.paymentDelegate(or: self)
         currentComponent = flow.paymentComponent
 
         launch(flow)

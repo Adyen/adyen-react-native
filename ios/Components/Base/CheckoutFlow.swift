@@ -22,4 +22,14 @@ internal enum CheckoutFlow {
     func shopperLocale(for parser: RootConfigurationParser) -> String? {
         session?.sessionContext.shopperLocale ?? parser.shopperLocale
     }
+
+    func paymentDelegate(or advanced: PaymentComponentDelegate) -> PaymentComponentDelegate {
+        session ?? advanced
+    }
+
+    typealias DropInDelegates = DropInComponentDelegate & PartialPaymentDelegate & StoredPaymentMethodsDelegate
+
+    func dropInDelegate(or advanced: DropInDelegates) -> DropInDelegates {
+        session ?? advanced
+    }
 }

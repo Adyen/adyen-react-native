@@ -53,10 +53,12 @@ class DropInModule(
   messageBus: MessageBus,
 ) : BaseAddressModule(reactContext, messageBus) {
   private val integration: String
-    get() = if (session != null) "session" else "advanced"
+    get() = checkoutFlow.select(advanced = { "advanced" }, sessions = { "session" })
 
   private val service: BaseDropInServiceContract
-    get() = (if (session != null) sessionService else advancedService) ?: throw ModuleException.NoModuleListener(integration)
+    get() =
+      checkoutFlow.select(advanced = { advancedService }, sessions = { sessionService })
+        ?: throw ModuleException.NoModuleListener(integration)
 
   override fun getConstants(): MutableMap<String, Any> = mutableMapOf("supportedEvents" to supportedEvents())
 
@@ -95,26 +97,23 @@ class DropInModule(
       return sendError(e)
     }
 
-    val session = session
+    val flow = checkoutFlow
     currentModule = this
     startBackgroundService()
-    if (session != null) {
-      startPayment(
-        reactApplicationContext,
-        dropInSessionLauncher,
-        session,
-        checkoutConfiguration,
-        SessionCheckoutService::class.java,
-      )
-    } else {
-      startPayment(
-        reactApplicationContext,
-        dropInLauncher,
-        paymentMethodsResponse,
-        checkoutConfiguration,
-        AdvancedCheckoutService::class.java,
-      )
-    }
+    flow.select(
+      advanced = {
+        startPayment(
+          reactApplicationContext,
+          dropInLauncher,
+          paymentMethodsResponse,
+          checkoutConfiguration,
+          AdvancedCheckoutService::class.java,
+        )
+      },
+      sessions = { session ->
+        startPayment(reactApplicationContext, dropInSessionLauncher, session, checkoutConfiguration, SessionCheckoutService::class.java)
+      },
+    )
   }
 
   @ReactMethod

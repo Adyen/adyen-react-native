@@ -62,7 +62,7 @@ class InstantModule(
       appCompatActivity.supportFragmentManager,
       checkoutConfiguration,
       paymentMethod,
-      session,
+      checkoutFlow.session,
     )
   }
 

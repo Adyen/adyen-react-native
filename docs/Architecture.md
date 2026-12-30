@@ -651,6 +651,13 @@ The rule applies to the Advanced flow only. In the Sessions flow `hide()` does n
 
 ### Delegate/Callback Pattern
 
+`CheckoutFlow` selects payment delegates on iOS (including the partial-payment and stored-method
+delegates for Drop-in). Card-specific and Apple Pay authorization delegates remain with the bridge.
+On Android the flow selects the existing Drop-in service/launcher, component view model and SDK
+provider overload; it does not implement a second callback system. A fragment restores its flow
+from its own arguments, not from the module's current flow. Google Pay passes the current session
+when availability returns, not when the availability check starts.
+
 Both platforms translate native SDK delegates to JS events:
 
 **iOS** - Protocol conformance:

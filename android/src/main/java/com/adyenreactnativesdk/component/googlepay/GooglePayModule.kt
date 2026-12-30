@@ -78,7 +78,7 @@ class GooglePayModule(
               appCompatActivity.supportFragmentManager,
               checkoutConfiguration,
               paymentMethod,
-              session,
+              checkoutFlow.session,
             )
           }
         },
