@@ -11,6 +11,7 @@ import com.adyen.checkout.core.Environment
 import com.adyen.checkout.sessions.core.CheckoutSession
 import com.adyen.checkout.sessions.core.SessionSetupResponse
 import com.adyenreactnativesdk.component.base.BaseModule
+import com.adyenreactnativesdk.component.base.CheckoutFlow
 import com.adyenreactnativesdk.react.ComponentContract
 import com.adyenreactnativesdk.util.messaging.EventName
 import com.adyenreactnativesdk.util.messaging.MessageBus
@@ -40,7 +41,7 @@ class EmbeddedComponentBusModuleTest {
   @After
   fun tearDown() {
     BaseModule.currentModule = null
-    BaseModule.session = null
+    BaseModule.checkoutFlow = CheckoutFlow.Advanced
   }
 
   @Test
@@ -67,7 +68,7 @@ class EmbeddedComponentBusModuleTest {
 
   @Test
   fun sessionCommandErrorsStillReachTheSessionHandler() {
-    BaseModule.session = mock()
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(mock())
     bus.handle("missing", null)
 
     assertEquals(EventName.SESSION_ERROR, emitter.errors.single().eventName)
@@ -76,7 +77,7 @@ class EmbeddedComponentBusModuleTest {
 
   @Test
   fun viewErrorKeepsItsSelectedSessionFlowIfCheckoutIsCleanedUpBeforeDelivery() {
-    BaseModule.session = checkoutSession()
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(checkoutSession())
     val flowAtError = BaseModule.checkoutFlow
     val messageBus = MessageBus(emitter)
     val error = IllegalStateException("view command failed")
@@ -91,7 +92,7 @@ class EmbeddedComponentBusModuleTest {
 
   @Test
   fun sessionForwardsRedirectToTheRegisteredView() {
-    BaseModule.session = checkoutSession()
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(checkoutSession())
     bus.register("card", view)
     val url = "https://example.invalid/redirect"
 
@@ -104,7 +105,7 @@ class EmbeddedComponentBusModuleTest {
 
   @Test
   fun lateAddressRepliesDoNotFailTheActiveSession() {
-    BaseModule.session = mock()
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(mock())
     bus.register("active", mock())
     bus.register("removed", view)
     bus.unregister("removed")
@@ -160,7 +161,7 @@ class EmbeddedComponentBusModuleTest {
   @Test
   fun lastViewGoingAwayKeepsTheSessionOfTheCheckout() {
     val session = checkoutSession()
-    BaseModule.session = session
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(session)
     BaseModule.currentModule = bus
     bus.register("card", view)
     bus.subscribe("card")
@@ -168,27 +169,27 @@ class EmbeddedComponentBusModuleTest {
     bus.unregister("card")
 
     assertNull(BaseModule.currentModule)
-    assertSame(session, BaseModule.session)
+    assertSame(session, BaseModule.checkoutFlow.session)
   }
 
   @Test
   fun hidingAViewKeepsTheSessionOfTheCheckout() {
     val session = checkoutSession()
-    BaseModule.session = session
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(session)
     bus.register("card", view)
     bus.hide("card", true, null)
 
-    assertSame(session, BaseModule.session)
+    assertSame(session, BaseModule.checkoutFlow.session)
   }
 
   @Test
   fun hidingTheCheckoutEndsTheSession() {
-    BaseModule.session = checkoutSession()
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(checkoutSession())
     BaseModule.currentModule = bus
     bus.register("card", view)
     SessionHelperModule(null, mock()).hide(true, null)
 
-    assertNull(BaseModule.session)
+    assertSame(CheckoutFlow.Advanced, BaseModule.checkoutFlow)
     assertNull(BaseModule.currentModule)
   }
 

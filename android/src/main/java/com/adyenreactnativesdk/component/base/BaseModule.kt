@@ -11,7 +11,6 @@ import com.adyen.checkout.components.core.PaymentMethod
 import com.adyen.checkout.components.core.PaymentMethodsApiResponse
 import com.adyen.checkout.components.core.internal.util.CheckoutPlatform
 import com.adyen.checkout.components.core.internal.util.CheckoutPlatformParams
-import com.adyen.checkout.sessions.core.CheckoutSession
 import com.adyenreactnativesdk.AdyenCheckout
 import com.adyenreactnativesdk.util.ReactNativeJson
 import com.adyenreactnativesdk.util.messaging.MessageBus
@@ -61,13 +60,6 @@ abstract class BaseModule(
 
   companion object {
     internal var checkoutFlow: CheckoutFlow = CheckoutFlow.Advanced
-
-    /** Compatibility accessor; the active flow owns the session. */
-    var session: CheckoutSession?
-      get() = checkoutFlow.session
-      internal set(value) {
-        checkoutFlow = CheckoutFlow.from(value)
-      }
 
     var currentModule: BaseModule? = null
       internal set

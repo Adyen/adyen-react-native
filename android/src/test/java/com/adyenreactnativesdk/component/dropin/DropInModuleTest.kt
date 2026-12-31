@@ -18,6 +18,7 @@ import com.adyen.checkout.dropin.SessionDropInResultContract
 import com.adyen.checkout.sessions.core.SessionPaymentResult
 import com.adyenreactnativesdk.AdyenPaymentPackage
 import com.adyenreactnativesdk.component.base.BaseModule
+import com.adyenreactnativesdk.component.base.CheckoutFlow
 import com.adyenreactnativesdk.component.base.ModuleException
 import com.adyenreactnativesdk.util.messaging.EventName
 import com.adyenreactnativesdk.util.messaging.MessageBus
@@ -78,7 +79,7 @@ class DropInModuleTest {
     DropInModule.advancedService = null
     DropInModule.sessionService = null
     BaseModule.currentModule = null
-    BaseModule.session = null
+    BaseModule.checkoutFlow = CheckoutFlow.Advanced
     injectMessageBus(null)
   }
 
@@ -90,7 +91,7 @@ class DropInModuleTest {
     DropInModule.sessionService = sessions
     val action = JavaOnlyMap.of("type", "redirect", "method", "GET", "url", "https://example.invalid")
 
-    BaseModule.session = mock()
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(mock())
     module.handle(action)
     module.hide(true, null)
     verify(sessions).sendResult(any<DropInServiceResult.Action>())
@@ -108,7 +109,7 @@ class DropInModuleTest {
     val action = JavaOnlyMap.of("type", "redirect", "method", "GET", "url", "https://example.invalid")
     DropInModule.advancedService = null
     module.handle(action)
-    BaseModule.session = mock()
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(mock())
     module.handle(action)
     assertEquals(listOf(EventName.ERROR, EventName.SESSION_ERROR), emitter.errors.map { it.eventName })
     assertEquals(
@@ -221,7 +222,7 @@ class DropInModuleTest {
   @Test
   fun `session result after hide reaches the app`() {
     // GIVEN
-    BaseModule.session = mock()
+    BaseModule.checkoutFlow = CheckoutFlow.Sessions(mock())
     module.hide(true, null)
 
     // WHEN
