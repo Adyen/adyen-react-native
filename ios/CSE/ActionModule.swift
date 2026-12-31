@@ -40,7 +40,7 @@ package final class ActionModule: BaseModule {
 
         let style = AdyenAppearanceLoader.findStyle()?.actionComponent ?? .init()
         var config = AdyenActionComponent.Configuration(style: style)
-        if let locale = BaseModule.checkoutFlow.shopperLocale(for: parser) {
+        if let locale = parser.shopperLocale(for: BaseModule.checkoutFlow) {
             config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
         }
         actionHandler = AdyenActionComponent(context: context, configuration: config)

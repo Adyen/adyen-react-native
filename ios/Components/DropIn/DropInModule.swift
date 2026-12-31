@@ -48,7 +48,7 @@ package final class DropInModule: BaseAddressModule {
         let config = dropInConfigParser.configuration
         config.card = CardConfigurationParser(configuration: configuration, delegate: self).dropinConfiguration
         config.style = AdyenAppearanceLoader.findStyle() ?? DropInComponent.Style()
-        if let locale = checkout.flow.shopperLocale(for: parser) {
+        if let locale = parser.shopperLocale(for: checkout.flow) {
             config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
         }
         if let requestorAppUrl = ThreeDS2ConfigurationParser(configuration: configuration).requestorAppUrl,

@@ -150,7 +150,7 @@ public final class CardComponentViewProxy: UIStackView {
             delegate: proxy
         ).configuration
         cardConfig.style = Self.appearanceProvider()?.formComponent ?? FormComponentStyle()
-        let locale = checkout.flow.shopperLocale(for: parser)
+        let locale = parser.shopperLocale(for: checkout.flow)
         if let locale {
             cardConfig.localizationParameters = LocalizationParameters(enforcedLocale: locale)
         }

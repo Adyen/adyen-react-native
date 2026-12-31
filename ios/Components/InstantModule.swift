@@ -68,7 +68,7 @@ package final class InstantModule: BaseActionModule {
             return sendError(error: error, in: checkout.flow)
         }
 
-        let locale = checkout.flow.shopperLocale(for: parser)
+        let locale = parser.shopperLocale(for: checkout.flow)
         createActionHandlerIfNeeded(context: context, locale: locale, flow: checkout.flow)
 
         let flow = PaymentFlowType(paymentMethod).buildFlow(with: context)

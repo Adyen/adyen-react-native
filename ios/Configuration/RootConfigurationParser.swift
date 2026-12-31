@@ -57,6 +57,10 @@ public struct RootConfigurationParser {
 
 extension RootConfigurationParser {
 
+    internal func shopperLocale(for flow: CheckoutFlow) -> String? {
+        flow.sessionShopperLocale ?? shopperLocale
+    }
+
     internal func buildContext(for flow: CheckoutFlow) throws -> AdyenContext {
         guard let clientKey = self.clientKey else {
             throw ModuleException.noClientKey

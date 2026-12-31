@@ -28,8 +28,8 @@ internal enum CheckoutFlow {
         return Payment(amount: context.amount, countryCode: countryCode)
     }
 
-    func shopperLocale(for parser: RootConfigurationParser) -> String? {
-        session?.sessionContext.shopperLocale ?? parser.shopperLocale
+    var sessionShopperLocale: String? {
+        session?.sessionContext.shopperLocale
     }
 
     struct ComponentSetup<Delegate> {
