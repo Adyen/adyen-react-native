@@ -43,27 +43,28 @@ package class ApplePayModule: BaseModuleSender {
 
     @objc
     func open(_ paymentMethodsDict: NSDictionary, configuration: NSDictionary) {
+        let checkout = BaseModule.checkoutFlow.opening(with: self)
         let parser = RootConfigurationParser(configuration: configuration)
         let applePayParser = ApplepayConfigurationParser(configuration: configuration)
         let applePayComponent: ApplePayComponent
         do {
             let paymentMethod = try parsePaymentMethod(from: paymentMethodsDict, for: ApplePayPaymentMethod.self)
-            let context = try parser.fetchContext(session: BaseModule.session)
+            let context = try parser.buildContext(for: checkout.flow)
             guard let payment = context.payment else { throw ModuleException.noPayment }
             let applepayConfig = try applePayParser.buildConfiguration(payment: payment)
             applePayComponent = try ApplePayComponent(paymentMethod: paymentMethod,
                                                       context: context,
                                                       configuration: applepayConfig)
         } catch {
-            return sendError(error: error)
+            return sendError(error: error, in: checkout.flow)
         }
 
         currentShippingMethods = applePayParser.shippingMethods ?? []
         currentComponent = applePayComponent
-        applePayComponent.delegate = BaseModule.session ?? self
+        applePayComponent.delegate = checkout.paymentDelegate
         applePayComponent.applePayDelegate = self
         applePayComponent.authorizationDelegate = self
-        present(component: applePayComponent)
+        present(component: applePayComponent, in: checkout.flow)
     }
 
     override func cleanUp() {
@@ -88,7 +89,7 @@ package class ApplePayModule: BaseModuleSender {
 
         let paymentRequest: PKPaymentRequest
         guard
-            let context = try? parser.fetchContext(session: BaseModule.session),
+            let context = try? parser.buildContext(for: BaseModule.checkoutFlow),
             let payment = context.payment else {
             return resolver(false)
         }

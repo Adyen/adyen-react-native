@@ -224,7 +224,7 @@ RCTEventEmitter (React Native)
     │
     ▼
 BaseModule                                           # Base class for all iOS modules
-    │   - session: AdyenSession? (static)
+    │   - checkoutFlow: CheckoutFlow (static)
     │   - currentModule: BaseModule? (static)
     │   - currentPresenter: UIViewController? (static)
     │   - currentComponent: Component?
@@ -303,7 +303,7 @@ AppCompatModule                                      # Provides AppCompatActivit
     │
     ▼
 BaseModule                                           # Base class for payment modules
-    │   - session: CheckoutSession? (companion)
+    │   - checkoutFlow: CheckoutFlow (companion)
     │   - currentModule: BaseModule? (companion)
     │   - messageBus: MessageBus
     │   - supportedEvents(): List<String> (abstract)
@@ -400,6 +400,13 @@ Native view registration and JS event subscription have separate lifetimes. Repl
 That cleanup releases only what belongs to the views: the active module and component, and on iOS also the action handler and the presenters. It does not end the checkout session: the session belongs to `AdyenCheckout`, which can outlive its views, for example when the shopper leaves the card screen and opens it again. A view mounted later is still created for the same session. The bus overrides `endsSessionOnCleanup` (Android) / `endsSessionOnCleanUp` (iOS) to `false` for this.
 
 Commands and asynchronous replies have different routing rules. A `handle` command without a registered view reports `noConsumer` on Android or `componentNotRegistered` on iOS. Advanced flow errors include the originating `viewId`; Sessions errors use the session handler. Late `update` and `confirm` replies for a disposed view are ignored in both flows.
+
+On iOS only Advanced creates a bridge action handler for Instant or the embedded bus. The bus
+shares one handler and sets its delegate to the target view for each action. With a registered
+Sessions view but no handler, `handle` still reports `componentNotRegistered` to the session
+handler. On Android a valid action goes to the registered view in either flow; modal actions use
+the service or view model selected for that flow. Neither platform applies the embedded rule to
+its standalone action module.
 
 #### Android Embedded View Classes
 
@@ -541,7 +548,7 @@ Both platforms use a centralized event emission layer that translates native SDK
 
 Both platforms follow a consistent lifecycle for payment components:
 
-1. **Session Setup** (optional) - `SessionHelperModule.createSession()` stores session in static/companion property
+1. **Session Setup** (optional) - `SessionHelperModule.createSession()` installs the Sessions checkout flow
 2. **Open** - Module sets `currentModule = self/this`, initializes component, presents UI
 3. **Events** - Native SDK callbacks are translated to JS events via emitter
 4. **Hide** - Cleanup resources, dismiss UI, clear static references
@@ -561,11 +568,22 @@ The session ends when `SessionHelperModule.hide()` runs (called by the app or wh
 
 ### Static State Management
 
-Both platforms use static/companion properties for cross-module coordination:
+Both platforms start in Advanced. Successful setup installs Sessions before resolving the
+`createSession` promise, so the new session is already active when the resolver runs. A module that owns cleanup restores Advanced;
+removing an embedded view does not. Android's public `BaseModule.session` getter reads the
+session from the current flow and has no storage of its own.
+
+On iOS, Drop-in, Apple Pay and Instant capture the checkout flow once at `open()`. Embedded
+card initialization does the same at registration. Context, locale, delegates and action-handler
+creation use that snapshot, so a session change during setup cannot mix two flows in one component.
+Creating a replacement session still uses the flow active at the time of setup.
+The API environment, client key and analytics still come from
+configuration. For payment, session amount and country take precedence (configured country is
+the fallback); for locale, the session's shopper locale takes precedence over configuration.
 
 | Property           | iOS               | Android            | Purpose                       |
 | ------------------ | ----------------- | ------------------ | ----------------------------- |
-| `session`          | `static var`      | `companion object` | Shared checkout session       |
+| `checkoutFlow`     | `static var`      | `companion object` | Active checkout integration   |
 | `currentModule`    | `static weak var` | `companion object` | Active module for delegation  |
 | `currentPresenter` | `static var`      | N/A                | iOS presenter view controller |
 
@@ -573,13 +591,23 @@ Both platforms use static/companion properties for cross-module coordination:
 
 Errors are routed differently based on integration type:
 
+On iOS, opening errors (including a missing presenter) use the opening snapshot. Later bridge
+error callbacks read the current `CheckoutFlow` when the error occurs. In Advanced, modal errors
+are untagged and embedded errors carry `viewId`. Sessions
+errors go to the session handler without a view tag. On iOS the Sessions value references the
+session helper weakly; if it is gone there is no fallback to the module or view emitter.
+
+On Android the caller reports either a module error or a view error to the selected flow.
+Advanced preserves that distinction; Sessions sends both to the session handler. Neither
+variant reads the global flow again, so cleanup cannot redirect an error already being routed.
+
 ```
                     ┌─────────────────┐
                     │  Error occurs   │
                     └────────┬────────┘
                              │
                     ┌────────▼────────┐
-                    │ session != nil? │
+                    │  Sessions flow? │
                     └────────┬────────┘
                              │
               ┌──────────────┴──────────────┐
@@ -643,6 +671,13 @@ The rule applies to the Advanced flow only. In the Sessions flow `hide()` does n
 | Constants export  | `constantsToExport()`           | `getConstants()`                  |
 
 ### Delegate/Callback Pattern
+
+`CheckoutFlow` selects payment delegates on iOS (including the partial-payment and stored-method
+delegates for Drop-in). Card-specific and Apple Pay authorization delegates remain with the bridge.
+On Android the flow selects the existing Drop-in service/launcher, component view model and SDK
+provider overload; it does not implement a second callback system. A fragment restores its flow
+from its own arguments, not from the module's current flow. Google Pay passes the current session
+when availability returns, not when the availability check starts.
 
 Both platforms translate native SDK delegates to JS events:
 

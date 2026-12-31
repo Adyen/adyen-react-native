@@ -33,21 +33,22 @@ package final class DropInModule: BaseAddressModule {
 
     @objc
     func open(_ paymentMethodsDict: NSDictionary, configuration: NSDictionary) {
+        let checkout = BaseModule.checkoutFlow.openingDropIn(with: self)
         let parser = RootConfigurationParser(configuration: configuration)
         let paymentMethods: PaymentMethods
         let context: AdyenContext
         do {
             paymentMethods = try parsePaymentMethods(from: paymentMethodsDict)
-            context = try parser.fetchContext(session: BaseModule.session)
+            context = try parser.buildContext(for: checkout.flow)
         } catch {
-            return sendError(error: error)
+            return sendError(error: error, in: checkout.flow)
         }
 
         let dropInConfigParser = DropInConfigurationParser(configuration: configuration)
         let config = dropInConfigParser.configuration
         config.card = CardConfigurationParser(configuration: configuration, delegate: self).dropinConfiguration
         config.style = AdyenAppearanceLoader.findStyle() ?? DropInComponent.Style()
-        if let locale = BaseModule.session?.sessionContext.shopperLocale ?? parser.shopperLocale {
+        if let locale = checkout.flow.shopperLocale(for: parser) {
             config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
         }
         if let requestorAppUrl = ThreeDS2ConfigurationParser(configuration: configuration).requestorAppUrl,
@@ -67,11 +68,11 @@ package final class DropInModule: BaseAddressModule {
                                         configuration: config,
                                         title: dropInConfigParser.title)
         currentComponent = component
-        component.delegate = BaseModule.session ?? self
-        component.partialPaymentDelegate = BaseModule.session ?? self
-        component.storedPaymentMethodsDelegate = BaseModule.session ?? self
+        component.delegate = checkout.paymentDelegate
+        component.partialPaymentDelegate = checkout.paymentDelegate
+        component.storedPaymentMethodsDelegate = checkout.paymentDelegate
         component.cardComponentDelegate = self
-        present(component: component)
+        present(component: component, in: checkout.flow)
     }
 
     @objc

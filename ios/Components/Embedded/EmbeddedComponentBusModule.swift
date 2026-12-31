@@ -57,9 +57,9 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
         cleanUpIfIdle()
     }
 
-    func registrationFailed(_ proxy: EmbeddedComponentDelegateProxy, error: Error) {
+    func registrationFailed(_ proxy: EmbeddedComponentDelegateProxy, error: Error, in flow: CheckoutFlow) {
         removeRegistration(viewId: proxy.viewId)
-        proxy.sendError(error: error)
+        proxy.sendError(error: error, in: flow)
     }
 
     private func removeRegistration(viewId: String) {
@@ -84,15 +84,9 @@ package final class EmbeddedComponentBusModule: BaseAddressModule {
 
     // MARK: - Shared action handler
 
-    override func createActionHandlerIfNeeded(context: AdyenContext, locale: String?) {
-        guard BaseModule.session == nil, actionHandler == nil else { return }
-
-        let style = AdyenAppearanceLoader.findStyle()?.actionComponent ?? .init()
-        var config = AdyenActionComponent.Configuration(style: style)
-        if let locale {
-            config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
-        }
-        let handler = AdyenActionComponent(context: context, configuration: config)
+    override func createActionHandlerIfNeeded(context: AdyenContext, locale: String?, flow: CheckoutFlow) {
+        guard actionHandler == nil,
+              let handler = flow.makeActionHandler(context: context, locale: locale) else { return }
         handler.presentationDelegate = self
         actionHandler = handler
     }

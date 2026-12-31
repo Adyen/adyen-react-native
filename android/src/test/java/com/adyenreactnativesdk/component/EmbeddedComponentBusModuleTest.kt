@@ -6,6 +6,7 @@
 
 package com.adyenreactnativesdk.component
 
+import com.adyen.checkout.components.core.action.RedirectAction
 import com.adyen.checkout.core.Environment
 import com.adyen.checkout.sessions.core.CheckoutSession
 import com.adyen.checkout.sessions.core.SessionSetupResponse
@@ -14,6 +15,7 @@ import com.adyenreactnativesdk.react.ComponentContract
 import com.adyenreactnativesdk.util.messaging.EventName
 import com.adyenreactnativesdk.util.messaging.MessageBus
 import com.adyenreactnativesdk.util.messaging.MockEmitter
+import com.facebook.react.bridge.JavaOnlyMap
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -69,6 +72,34 @@ class EmbeddedComponentBusModuleTest {
 
     assertEquals(EventName.SESSION_ERROR, emitter.errors.single().eventName)
     assertTrue(emitter.events.isEmpty())
+  }
+
+  @Test
+  fun viewErrorKeepsItsSelectedSessionFlowIfCheckoutIsCleanedUpBeforeDelivery() {
+    BaseModule.session = checkoutSession()
+    val flowAtError = BaseModule.checkoutFlow
+    val messageBus = MessageBus(emitter)
+    val error = IllegalStateException("view command failed")
+
+    SessionHelperModule(null, messageBus).hide(true, null)
+    flowAtError.sendViewError(messageBus, "card", error)
+
+    assertEquals(EventName.SESSION_ERROR, emitter.errors.single().eventName)
+    assertSame(error, emitter.errors.single().error)
+    assertTrue(emitter.events.isEmpty())
+  }
+
+  @Test
+  fun sessionForwardsRedirectToTheRegisteredView() {
+    BaseModule.session = checkoutSession()
+    bus.register("card", view)
+    val url = "https://example.invalid/redirect"
+
+    bus.handle("card", JavaOnlyMap.of("type", "redirect", "method", "GET", "url", url))
+
+    verify(view).onAction(argThat { this is RedirectAction && this.url == url })
+    assertTrue(emitter.events.isEmpty())
+    assertTrue(emitter.errors.isEmpty())
   }
 
   @Test

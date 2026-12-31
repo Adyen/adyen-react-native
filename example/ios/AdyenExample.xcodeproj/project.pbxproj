@@ -13,6 +13,8 @@
 		945936B12AE185B700F3E676 /* ApplePayConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945936B02AE185B700F3E676 /* ApplePayConfigurationTests.swift */; };
 		94FC2FEC2AF28DAE009F6FC1 /* CardConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94FC2FEB2AF28DAE009F6FC1 /* CardConfigurationTests.swift */; };
 		E70D4FB42FF77A5D00C09021 /* ThreadingSafetyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70D4FB32FF77A5D00C09021 /* ThreadingSafetyTests.swift */; };
+		713EBBB47D4D4C7F8257AD44 /* EmbeddedSessionRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A249D304F3E840478867DB26 /* EmbeddedSessionRoutingTests.swift */; };
+		57D57C782920497BA66DBEE6 /* SessionHelperModuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09AF68FE5ADB40B59036A380 /* SessionHelperModuleTests.swift */; };
 		414043ADD6A19E70D3A11B5F /* CardComponentViewProxyLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F56D44DF5F96EF4CC4BEB335 /* CardComponentViewProxyLayoutTests.swift */; };
 		6852AE6650528CDF10D31366 /* UIViewHelperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05EFEF1FA2B02149D450F340 /* UIViewHelperTests.swift */; };
 		E732B0CD2FB37E0400EBF477 /* ApplePayModuleUtilitiesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E732B0CC2FB37E0400EBF477 /* ApplePayModuleUtilitiesTests.swift */; };
@@ -64,6 +66,8 @@
 		94FC2FEB2AF28DAE009F6FC1 /* CardConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardConfigurationTests.swift; sourceTree = "<group>"; };
 		CF789D357E922939DFD4AED9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = AdyenExample/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		E70D4FB32FF77A5D00C09021 /* ThreadingSafetyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadingSafetyTests.swift; sourceTree = "<group>"; };
+		A249D304F3E840478867DB26 /* EmbeddedSessionRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedSessionRoutingTests.swift; sourceTree = "<group>"; };
+		09AF68FE5ADB40B59036A380 /* SessionHelperModuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionHelperModuleTests.swift; sourceTree = "<group>"; };
 		F56D44DF5F96EF4CC4BEB335 /* CardComponentViewProxyLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardComponentViewProxyLayoutTests.swift; sourceTree = "<group>"; };
 		05EFEF1FA2B02149D450F340 /* UIViewHelperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIViewHelperTests.swift; sourceTree = "<group>"; };
 		E732B0CC2FB37E0400EBF477 /* ApplePayModuleUtilitiesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplePayModuleUtilitiesTests.swift; sourceTree = "<group>"; };
@@ -227,6 +231,8 @@
 				E77961CE2F334E4300728F99 /* BaseModuleSenderTests.swift */,
 				E77961CF2F334E4300728F99 /* MockEmitter.swift */,
 				E70D4FB32FF77A5D00C09021 /* ThreadingSafetyTests.swift */,
+				A249D304F3E840478867DB26 /* EmbeddedSessionRoutingTests.swift */,
+				09AF68FE5ADB40B59036A380 /* SessionHelperModuleTests.swift */,
 				F56D44DF5F96EF4CC4BEB335 /* CardComponentViewProxyLayoutTests.swift */,
 				E7BBA45B2E8AB9040068997A /* ApplePayModuleTests.swift */,
 				E732B0CC2FB37E0400EBF477 /* ApplePayModuleUtilitiesTests.swift */,
@@ -418,6 +424,8 @@
 				E77961D12F334E4300728F99 /* BaseModuleSenderTests.swift in Sources */,
 				E77961D22F334E4300728F99 /* MockEmitter.swift in Sources */,
 				E70D4FB42FF77A5D00C09021 /* ThreadingSafetyTests.swift in Sources */,
+				713EBBB47D4D4C7F8257AD44 /* EmbeddedSessionRoutingTests.swift in Sources */,
+				57D57C782920497BA66DBEE6 /* SessionHelperModuleTests.swift in Sources */,
 				414043ADD6A19E70D3A11B5F /* CardComponentViewProxyLayoutTests.swift in Sources */,
 				6852AE6650528CDF10D31366 /* UIViewHelperTests.swift in Sources */,
 				94FC2FEC2AF28DAE009F6FC1 /* CardConfigurationTests.swift in Sources */,

@@ -30,6 +30,7 @@ import com.adyen.checkout.core.Environment
 import com.adyen.checkout.sessions.core.CheckoutSession
 import com.adyen.checkout.sessions.core.SessionSetupResponse
 import com.adyenreactnativesdk.R
+import com.adyenreactnativesdk.component.base.CheckoutFlow
 import com.adyenreactnativesdk.component.base.ComponentData
 import com.adyenreactnativesdk.component.base.ComponentEvent
 import com.adyenreactnativesdk.component.base.viewmodel.AdvancedComponentViewModel
@@ -56,17 +57,16 @@ abstract class BaseComponentFragment<TComponent, TState : PaymentComponentState<
       ?: throw IllegalStateException("Missing $KEY_PAYMENT_METHOD argument")
   }
 
-  protected val session: CheckoutSession? by lazy {
-    sessionFromArguments(requireArguments())
+  internal val checkoutFlow: CheckoutFlow by lazy {
+    CheckoutFlow.from(sessionFromArguments(requireArguments()))
   }
+  protected val session: CheckoutSession? get() = checkoutFlow.session
 
   private val advancedViewModel: AdvancedComponentViewModel<TState> by viewModels()
   private val sessionViewModel: SessionsComponentViewModel<TState> by viewModels()
 
   internal val viewModel: ViewModelInterface<TState>
-    get() {
-      return if (session == null) advancedViewModel else sessionViewModel
-    }
+    get() = checkoutFlow.select(advanced = { advancedViewModel }, sessions = { sessionViewModel })
 
   override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
     super.onCreateDialog(savedInstanceState).also {

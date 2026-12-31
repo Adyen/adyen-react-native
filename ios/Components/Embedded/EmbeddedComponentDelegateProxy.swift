@@ -31,14 +31,12 @@ internal final class EmbeddedComponentDelegateProxy: NSObject {
         return dict
     }
 
-    internal func sendError(error: Error) {
+    internal func sendError(error: Error, in flow: CheckoutFlow = BaseModule.checkoutFlow) {
         guard let bus else { return }
         let errorToSend = bus.checkErrorType(error)
-        if let _ = BaseModule.session {
-            BaseModule.sessionDelegate?.sendError(error: error)
-            return
+        flow.sendError(error) {
+            bus.sendEvent(event: .fail, body: taggedBody(errorToSend.jsonObject))
         }
-        bus.sendEvent(event: .fail, body: taggedBody(errorToSend.jsonObject))
     }
 }
 

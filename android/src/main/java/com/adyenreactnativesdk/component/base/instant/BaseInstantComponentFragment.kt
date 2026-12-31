@@ -37,27 +37,14 @@ abstract class BaseInstantComponentFragment<TComponent, TState : PaymentComponen
   ): TComponent
 
   override fun setupComponent(componentData: ComponentData<TState>) {
-    val session = session
     val component =
-      (
-        if (session == null) {
-          componentData.callback?.let {
-            createComponent(
-              componentData.paymentMethod,
-              configuration,
-              it,
-            )
-          }
-        } else {
-          componentData.sessionCallback?.let {
-            createComponent(
-              session,
-              componentData.paymentMethod,
-              configuration,
-              it,
-            )
-          }
-        }
+      checkoutFlow.select(
+        advanced = {
+          componentData.callback?.let { createComponent(componentData.paymentMethod, configuration, it) }
+        },
+        sessions = { session ->
+          componentData.sessionCallback?.let { createComponent(session, componentData.paymentMethod, configuration, it) }
+        },
       ) ?: throw ModuleException.WrongFlow()
 
     this.component = component

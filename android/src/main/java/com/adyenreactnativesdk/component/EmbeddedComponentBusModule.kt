@@ -74,14 +74,6 @@ class EmbeddedComponentBusModule(
     if (subscribedViews.isEmpty() && consumers.isEmpty()) cleanup()
   }
 
-  private fun sendViewError(
-    viewId: String,
-    error: Exception,
-  ) {
-    if (session != null) return sendError(error)
-    messageBus.onViewException(viewId, error)
-  }
-
   @ReactMethod
   fun handle(
     viewId: String,
@@ -89,13 +81,13 @@ class EmbeddedComponentBusModule(
   ) {
     val consumer =
       getConsumer(viewId)
-        ?: return sendViewError(viewId, ModuleException.NoConsumer(viewId))
+        ?: return checkoutFlow.sendViewError(messageBus, viewId, ModuleException.NoConsumer(viewId))
     val action =
       try {
         parseActionFromMap(actionMap)
       } catch (e: Exception) {
         Log.w(TAG, "Failed to parse action", e)
-        return sendViewError(viewId, e)
+        return checkoutFlow.sendViewError(messageBus, viewId, e)
       }
 
     consumer.onAction(action)

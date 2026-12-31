@@ -57,7 +57,7 @@ public struct RootConfigurationParser {
 
 extension RootConfigurationParser {
 
-    internal func fetchContext(session: AdyenSession?) throws -> AdyenContext {
+    internal func buildContext(for flow: CheckoutFlow) throws -> AdyenContext {
         guard let clientKey = self.clientKey else {
             throw ModuleException.noClientKey
         }
@@ -70,16 +70,7 @@ extension RootConfigurationParser {
 
         let analytics = AnalyticsParser(configuration: configuration).configuration
 
-        var payment: Payment?
-        if
-            let context = session?.sessionContext,
-            let countryCode = context.countryCode ?? self.countryCode {
-            payment = Payment(amount: context.amount, countryCode: countryCode)
-        } else {
-            payment = self.payment
-        }
-
-        return AdyenContext(apiContext: apiContext, payment: payment, analyticsConfiguration: analytics)
+        return AdyenContext(apiContext: apiContext, payment: flow.payment(for: self), analyticsConfiguration: analytics)
     }
 }
 

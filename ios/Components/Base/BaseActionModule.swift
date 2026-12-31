@@ -35,16 +35,10 @@ package class BaseActionModule: BaseModuleSender {
         super.hide(success, event: event)
     }
 
-    internal func createActionHandlerIfNeeded(context: AdyenContext, locale: String?) {
-        guard BaseModule.session == nil else { return }
-
-        let style = AdyenAppearanceLoader.findStyle()?.actionComponent ?? .init()
-        var config = AdyenActionComponent.Configuration(style: style)
-        if let locale {
-            config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
-        }
-        actionHandler = AdyenActionComponent(context: context, configuration: config)
-        actionHandler?.delegate = self
-        actionHandler?.presentationDelegate = self
+    internal func createActionHandlerIfNeeded(context: AdyenContext, locale: String?, flow: CheckoutFlow) {
+        guard let handler = flow.makeActionHandler(context: context, locale: locale) else { return }
+        actionHandler = handler
+        handler.delegate = self
+        handler.presentationDelegate = self
     }
 }

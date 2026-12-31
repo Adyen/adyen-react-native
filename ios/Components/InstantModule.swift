@@ -57,37 +57,38 @@ package final class InstantModule: BaseActionModule {
 
     @objc
     func open(_ paymentMethodsDict: NSDictionary, configuration: NSDictionary) {
+        let checkout = BaseModule.checkoutFlow.opening(with: self)
         let parser = RootConfigurationParser(configuration: configuration)
         let paymentMethod: PaymentMethod
         let context: AdyenContext
         do {
             paymentMethod = try parseAnyPaymentMethod(from: paymentMethodsDict)
-            context = try parser.fetchContext(session: BaseModule.session)
+            context = try parser.buildContext(for: checkout.flow)
         } catch {
-            return sendError(error: error)
+            return sendError(error: error, in: checkout.flow)
         }
 
-        let locale = BaseModule.session?.sessionContext.shopperLocale ?? parser.shopperLocale
-        createActionHandlerIfNeeded(context: context, locale: locale)
+        let locale = checkout.flow.shopperLocale(for: parser)
+        createActionHandlerIfNeeded(context: context, locale: locale, flow: checkout.flow)
 
         let flow = PaymentFlowType(paymentMethod).buildFlow(with: context)
 
-        flow.paymentComponent.delegate = BaseModule.session ?? self
+        flow.paymentComponent.delegate = checkout.paymentDelegate
         currentComponent = flow.paymentComponent
 
-        launch(flow)
+        launch(flow, in: checkout.flow)
     }
 
     // MARK: - Private
 
-    private func launch(_ type: PaymentFlow) {
+    private func launch(_ type: PaymentFlow, in checkoutFlow: CheckoutFlow) {
         switch type {
         case let .submit(instant):
             ensureMainThread {
                 instant.initiatePayment()
             }
         case let .present(presentable):
-            present(component: presentable)
+            present(component: presentable, in: checkoutFlow)
         }
     }
 

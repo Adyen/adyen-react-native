@@ -18,7 +18,7 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         CardComponentViewProxy.appearanceProvider = AdyenAppearanceLoader.findStyle
         window?.isHidden = true
         window = nil
-        BaseModule.session = nil
+        BaseModule.checkoutFlow = .advanced
         EmbeddedComponentBusModule.shared = nil
         super.tearDown()
     }
@@ -117,6 +117,25 @@ final class CardComponentViewProxyLayoutTests: XCTestCase {
         // THEN its card component does not set enforced localization parameters
         let cardComponent = try XCTUnwrap(cardView.proxy.cardComponent)
         XCTAssertNil(cardComponent.configuration.localizationParameters)
+    }
+
+    @MainActor
+    func test_cardKeepsOpeningSessionWhenFlowChangesDuringSetup() async throws {
+        let session = try await makeCheckoutSession()
+        BaseModule.checkoutFlow = .sessions(.init(session: session, errorDelegate: nil))
+        CardComponentViewProxy.appearanceProvider = {
+            BaseModule.checkoutFlow = .advanced
+            return nil
+        }
+        let view = mountCardView(
+            in: makePage(), atY: 100,
+            configuration: #"{"clientKey":"test_clientkey","locale":"fr-FR","countryCode":"FR"}"#
+        )
+        let card = try XCTUnwrap(view.proxy.cardComponent)
+        XCTAssertTrue(card.delegate === session)
+        XCTAssertEqual(card.configuration.localizationParameters, LocalizationParameters(enforcedLocale: "nl-NL"))
+        XCTAssertEqual(card.context.payment?.countryCode, "NL")
+        XCTAssertEqual(card.context.payment?.amount.value, 100)
     }
 
     // MARK: - Helpers

@@ -115,19 +115,22 @@ public final class CardComponentViewProxy: UIStackView {
             return
         }
 
+        let flow = BaseModule.checkoutFlow
         let proxy = componentBus.register(viewId: viewId)
+        let checkout = flow.opening(with: proxy)
         do {
             let component = try createCardComponent(
                 paymentMethodJSON: paymentMethodJSON,
                 configurationJSON: configurationJSON,
-                proxy: proxy
+                proxy: proxy,
+                checkout: checkout
             )
             self.cardComponent = component
             loadComponentView(component)
             attachChildViewControllerIfNeeded()
         } catch {
             self.hasComponent = false
-            componentBus.registrationFailed(proxy, error: error)
+            componentBus.registrationFailed(proxy, error: error, in: flow)
             return
         }
     }
@@ -135,10 +138,11 @@ public final class CardComponentViewProxy: UIStackView {
     private func createCardComponent(
         paymentMethodJSON: NSDictionary,
         configurationJSON: NSDictionary,
-        proxy: EmbeddedComponentDelegateProxy
+        proxy: EmbeddedComponentDelegateProxy,
+        checkout: CheckoutFlow.ComponentSetup<PaymentComponentDelegate>
     ) throws -> CardComponent {
         let parser = RootConfigurationParser(configuration: configurationJSON)
-        let context = try parser.fetchContext(session: BaseModule.session)
+        let context = try parser.buildContext(for: checkout.flow)
         let paymentMethod = try parseCardPaymentMethod(from: paymentMethodJSON)
 
         var cardConfig = CardConfigurationParser(
@@ -146,7 +150,7 @@ public final class CardComponentViewProxy: UIStackView {
             delegate: proxy
         ).configuration
         cardConfig.style = Self.appearanceProvider()?.formComponent ?? FormComponentStyle()
-        let locale = BaseModule.session?.sessionContext.shopperLocale ?? parser.shopperLocale
+        let locale = checkout.flow.shopperLocale(for: parser)
         if let locale {
             cardConfig.localizationParameters = LocalizationParameters(enforcedLocale: locale)
         }
@@ -157,8 +161,8 @@ public final class CardComponentViewProxy: UIStackView {
             configuration: cardConfig
         )
         component.cardComponentDelegate = proxy
-        component.delegate = BaseModule.session ?? proxy
-        EmbeddedComponentBusModule.shared?.createActionHandlerIfNeeded(context: context, locale: locale)
+        component.delegate = checkout.paymentDelegate
+        EmbeddedComponentBusModule.shared?.createActionHandlerIfNeeded(context: context, locale: locale, flow: checkout.flow)
         return component
     }
 

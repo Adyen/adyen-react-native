@@ -15,8 +15,8 @@ import UIKit
 ///   while another is in progress will replace the current session and presenter.
 package class BaseModule: RCTEventEmitter {
 
-    internal static var session: AdyenSession?
-    internal weak static var sessionDelegate: SessionErrorDelegate?
+    internal static var checkoutFlow: CheckoutFlow = .advanced
+
     internal weak static var currentModule: BaseModule?
     private static let sdkVersionLock = NSLock()
     private static var sdkVersionStorage: String?
@@ -161,7 +161,7 @@ package class BaseModule: RCTEventEmitter {
 
     private func performCleanUp() {
         if endsSessionOnCleanUp {
-            BaseModule.session = nil
+            BaseModule.checkoutFlow = .advanced
         }
         BaseModule.currentModule = nil
         currentComponent = nil
@@ -177,6 +177,10 @@ package class BaseModule: RCTEventEmitter {
 extension BaseModule: PresentationDelegate {
 
     package func present(component: PresentableComponent) {
+        present(component: component) { [weak self] error in self?.sendError(error: error) }
+    }
+
+    func present(component: PresentableComponent, onError: @escaping (Error) -> Void) {
         ensureMainThread { [weak self] in
             guard let self else { return }
 
@@ -187,7 +191,7 @@ extension BaseModule: PresentationDelegate {
                 presenter = topPresenter
                 BaseModule.presenterStack.append(topPresenter)
             } else {
-                return self.sendError(error: ModuleException.notKeyWindow)
+                return onError(ModuleException.notKeyWindow)
             }
 
             defer {

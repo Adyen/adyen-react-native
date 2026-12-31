@@ -58,12 +58,18 @@ package class BaseModuleSender: BaseModule {
     }
 
     override internal func sendError(error: Error) {
+        sendError(error: error, in: BaseModule.checkoutFlow)
+    }
+
+    func present(component: PresentableComponent, in flow: CheckoutFlow) {
+        present(component: component) { [weak self] error in self?.sendError(error: error, in: flow) }
+    }
+
+    func sendError(error: Error, in flow: CheckoutFlow) {
         let errorToSend = checkErrorType(error)
-        if let _ = BaseModule.session {
-            BaseModule.sessionDelegate?.sendError(error: error)
-            return
+        flow.sendError(error) {
+            emitter.send(event: EventName.fail, body: errorToSend.jsonObject)
         }
-        emitter.send(event: EventName.fail, body: errorToSend.jsonObject)
     }
 
 }

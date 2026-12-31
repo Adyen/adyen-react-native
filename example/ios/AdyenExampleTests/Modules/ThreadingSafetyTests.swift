@@ -14,7 +14,7 @@ final class ThreadingSafetyTests: XCTestCase {
     override func tearDown() {
         BaseModule.presenterStack.removeAll()
         BaseModule.currentModule = nil
-        BaseModule.session = nil
+        BaseModule.checkoutFlow = .advanced
         EmbeddedComponentBusModule.shared = nil
         super.tearDown()
     }
@@ -234,7 +234,7 @@ final class ThreadingSafetyTests: XCTestCase {
         // GIVEN a CardComponentViewProxy registered with the component bus
         let bus = EmbeddedComponentBusModule()
         EmbeddedComponentBusModule.shared = bus
-        bus.createActionHandlerIfNeeded(context: Self.context, locale: nil)
+        bus.createActionHandlerIfNeeded(context: Self.context, locale: nil, flow: .advanced)
         _ = bus.register(viewId: "card-view")
 
         let proxy = CardComponentViewProxy(frame: .zero)
@@ -374,7 +374,7 @@ final class ThreadingSafetyTests: XCTestCase {
         let sut = EmbeddedComponentBusModule()
         let emitter = MockEmitter()
         sut.emitterOverride = emitter
-        sut.createActionHandlerIfNeeded(context: Self.context, locale: nil)
+        sut.createActionHandlerIfNeeded(context: Self.context, locale: nil, flow: .advanced)
 
         // WHEN handle() is called from a background thread
         DispatchQueue.global().async {
@@ -399,7 +399,7 @@ final class ThreadingSafetyTests: XCTestCase {
         let sut = EmbeddedComponentBusModule()
         let emitter = MockEmitter()
         sut.emitterOverride = emitter
-        sut.createActionHandlerIfNeeded(context: Self.context, locale: nil)
+        sut.createActionHandlerIfNeeded(context: Self.context, locale: nil, flow: .advanced)
         _ = sut.register(viewId: "card-view")
 
         // WHEN handle() is called from a background thread
