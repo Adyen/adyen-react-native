@@ -15,7 +15,24 @@ import UIKit
 ///   while another is in progress will replace the current session and presenter.
 package class BaseModule: RCTEventEmitter {
 
-    internal static var checkoutFlow: CheckoutFlow = .advanced
+    private static let checkoutFlowLock = NSLock()
+    private static var checkoutFlowStorage: CheckoutFlow = .advanced
+
+    internal static var checkoutFlow: CheckoutFlow {
+        get {
+            checkoutFlowLock.lock()
+            defer { checkoutFlowLock.unlock() }
+            return checkoutFlowStorage
+        }
+        set {
+            // Release the outgoing session outside the lock, like any other SDK work.
+            var outgoing = newValue
+            checkoutFlowLock.lock()
+            swap(&checkoutFlowStorage, &outgoing)
+            checkoutFlowLock.unlock()
+            withExtendedLifetime(outgoing) {}
+        }
+    }
 
     internal weak static var currentModule: BaseModule?
     private static let sdkVersionLock = NSLock()

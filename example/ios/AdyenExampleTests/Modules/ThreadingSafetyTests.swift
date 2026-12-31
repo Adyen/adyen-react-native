@@ -19,6 +19,24 @@ final class ThreadingSafetyTests: XCTestCase {
         super.tearDown()
     }
 
+    @MainActor
+    func test_checkoutFlowSnapshotsDuringConcurrentInstallAndCleanup() async throws {
+        let session = try await makeCheckoutSession()
+        let helper = SessionHelperModule()
+        let sessions = CheckoutFlow.sessions(.init(session: session, errorDelegate: helper))
+
+        DispatchQueue.concurrentPerform(iterations: 8) { worker in
+            for index in 0..<500 {
+                if worker.isMultiple(of: 2) {
+                    BaseModule.checkoutFlow = index.isMultiple(of: 2) ? sessions : .advanced
+                } else if case let .sessions(snapshot) = BaseModule.checkoutFlow {
+                    XCTAssertTrue(snapshot.session === session)
+                    XCTAssertTrue(snapshot.errorDelegate === helper)
+                }
+            }
+        }
+    }
+
     func test_baseModuleCleanUp_fromBackgroundThread_dismissesPresenterOnMainThread() {
         // GIVEN a BaseModule with a presented view controller
         let expectation = expectation(description: "Presenter should be dismissed")
