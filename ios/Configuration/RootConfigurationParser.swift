@@ -61,7 +61,15 @@ extension RootConfigurationParser {
         flow.sessionShopperLocale ?? shopperLocale
     }
 
+    internal func buildContext() throws -> AdyenContext {
+        try buildContext(payment: payment)
+    }
+
     internal func buildContext(for flow: CheckoutFlow) throws -> AdyenContext {
+        try buildContext(payment: flow.payment(for: self))
+    }
+
+    private func buildContext(payment: Payment?) throws -> AdyenContext {
         guard let clientKey = self.clientKey else {
             throw ModuleException.noClientKey
         }
@@ -74,7 +82,7 @@ extension RootConfigurationParser {
 
         let analytics = AnalyticsParser(configuration: configuration).configuration
 
-        return AdyenContext(apiContext: apiContext, payment: flow.payment(for: self), analyticsConfiguration: analytics)
+        return AdyenContext(apiContext: apiContext, payment: payment, analyticsConfiguration: analytics)
     }
 }
 

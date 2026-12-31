@@ -406,7 +406,9 @@ shares one handler and sets its delegate to the target view for each action. Wit
 Sessions view but no handler, `handle` still reports `componentNotRegistered` to the session
 handler. On Android a valid action goes to the registered view in either flow; modal actions use
 the service or view model selected for that flow. Neither platform applies the embedded rule to
-its standalone action module.
+its standalone action module. `AdyenAction.handle(action, configuration)` is allowed during
+Sessions and uses only the configuration supplied to that call. It does not inherit the
+active checkout's payment or shopper locale.
 
 #### Android Embedded View Classes
 

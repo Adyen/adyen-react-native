@@ -33,14 +33,14 @@ package final class ActionModule: BaseModule {
         let context: AdyenContext
         do {
             action = try parseAction(from: actionJson)
-            context = try parser.buildContext(for: BaseModule.checkoutFlow)
+            context = try parser.buildContext()
         } catch {
             return reject(with: error)
         }
 
         let style = AdyenAppearanceLoader.findStyle()?.actionComponent ?? .init()
         var config = AdyenActionComponent.Configuration(style: style)
-        if let locale = parser.shopperLocale(for: BaseModule.checkoutFlow) {
+        if let locale = parser.shopperLocale {
             config.localizationParameters = LocalizationParameters(enforcedLocale: locale)
         }
         actionHandler = AdyenActionComponent(context: context, configuration: config)
